@@ -2,7 +2,7 @@
 
 ## Requirements → tests
 
-Setup-only phases core-ui and pipeline-activities have no test-file rows. Their verification is their qa_verify_command (go test, node --check, grep contract). Browser behaviour for their UI is owned by hardening-e2e.
+Setup-only phases core-ui and pipeline-activities have no test-file rows. Their verification is their qa_verify_command (go test, node --check, grep contract). Browser behaviour for their UI is owned by hardening-e2e. The core-ui implementation beads recorded in plan.md are crm-aw2 (accountable/web/index.html), crm-wj0 (accountable/web/app.js) and crm-3km (accountable/web/style.css). crm-wj0 must be reopened and completed because app.js fails `node --check` at line 172.
 
 ### foundation
 Requirement: Organizations and Contacts store validation and CRUD per SPEC Store API and validation rules.
@@ -23,7 +23,7 @@ Assertions:
 Requirement: Organizations and Contacts HTTP routes return 201, 200, 204, 400 or 404 with error JSON bodies per the SPEC HTTP table.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (foundation handler bead; handlers_test.go is the shared file owned by the completed foundation phase)
+Bead ID: closed (foundation-phase handler bead that implements accountable/internal/api/handlers.go and its shared test file; no separate bead ID is recorded in plan.md, so resolve via bd list --limit=0 before the rework is closed)
 Phase: foundation
 Scenarios:
 - Organizations and Contacts CRUD via httptest on a temporary SQLite DB initialised by InitSchema
@@ -36,7 +36,7 @@ Assertions:
 Requirement: Static serving returns 200 for the root page and for files under web, 404 for missing files, and rejects paths containing two dots.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (foundation handler bead; same shared file)
+Bead ID: closed (same foundation-phase handler bead as the row above)
 Phase: foundation
 Scenarios:
 - Root page request returns 200 with index.html
@@ -64,7 +64,7 @@ Assertions:
 Requirement: Deals and Activities HTTP routes return the SPEC status codes and JSON shapes.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (no separate full-api bead; Deals and Activities route tests extend accountable/internal/api/handlers_test.go, shared with the foundation handler bead, and the full-api phase is completed)
+Bead ID: closed (full-api phase is completed; its route tests extend the shared handlers_test.go owned by the foundation handler bead)
 Phase: full-api
 Scenarios:
 - Deals and Activities list, create, update, delete via httptest
