@@ -8,6 +8,14 @@
       "bead_path": "accountable/internal/api/handlers.go",
       "hits": 1,
       "updated_at": "2026-11-28T08:41:46Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in handlers.go: internal/api/handlers.go:157:38: not enough arguments in call to store.ListContacts",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/api/handlers.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:17:30Z"
     }
   ]
 }

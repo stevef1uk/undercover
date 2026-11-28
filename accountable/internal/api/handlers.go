@@ -111,7 +111,7 @@ func createOrganization(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	created, err := store.CreateOrganization(r.Context(), o)
+	created, err := store.CreateOrganization(r.Context(), o.Name, o.Website, o.Industry, o.Notes)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -130,12 +130,12 @@ func updateOrganization(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	o.ID = id
-	if err := store.UpdateOrganization(r.Context(), o); err != nil {
+	updated, err := store.UpdateOrganization(r.Context(), id, o.Name, o.Website, o.Industry, o.Notes)
+	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, o)
+	writeJSON(w, http.StatusOK, updated)
 }
 
 func deleteOrganization(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +154,7 @@ func deleteOrganization(w http.ResponseWriter, r *http.Request) {
 // ---- Contacts ----
 
 func listContacts(w http.ResponseWriter, r *http.Request) {
-	contacts, err := store.ListContacts(r.Context())
+	contacts, err := store.ListContacts(r.Context(), r.URL.Query().Get("status"))
 	if err != nil {
 		writeStoreError(w, err)
 		return
