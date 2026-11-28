@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in schema.go: internal/store/store.go:362:50: undefined: amountCents",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/store/schema.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:37:11Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in schema.go: internal/store/store.go:461:8: undefined: subject",
       "source": "verify_fix",
       "bead_path": "accountable/internal/store/schema.go",
@@ -35,13 +27,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: ...(truncated)",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:39:02Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in handlers.go: internal/api/handlers.go:183:15: undefined: currentDealStage",
       "source": "verify_fix",
       "bead_path": "accountable/internal/api/handlers.go",
@@ -61,6 +46,21 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T10:01:33Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in handlers.go: internal/api/handlers.go:230:20: undefined: optionalIDQuery",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/api/handlers.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T10:16:03Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: ...(truncated)",
+      "source": "qa_rework",
+      "hits": 2,
+      "updated_at": "2026-11-28T10:16:20Z"
     }
   ]
 }

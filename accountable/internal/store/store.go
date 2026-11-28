@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -45,6 +46,25 @@ func invalid(format string, args ...any) error {
 func requireText(field, s string) error {
 	if strings.TrimSpace(s) == "" {
 		return invalid("%s is required", field)
+	}
+	return nil
+}
+
+// requireName enforces a non-empty name of at most 200 runes.
+func requireName(field, s string) error {
+	if err := requireText(field, s); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(s) > 200 {
+		return invalid("%s must be at most 200 characters", field)
+	}
+	return nil
+}
+
+// validateStage rejects any stage outside the SPEC deal pipeline.
+func validateStage(stage string) error {
+	if _, ok := stageProbability[stage]; !ok {
+		return invalid("stage must be one of New, Qualified, Proposal, Negotiation, Won, Lost")
 	}
 	return nil
 }
@@ -343,7 +363,10 @@ func ListDeals(ctx context.Context) ([]Deal, error) {
 // CreateDeal inserts a deal and returns it. valueCents must be non-negative.
 // Probability is derived from the stage.
 func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage string, valueCents int64, closeDate string) (Deal, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
+		return Deal{}, err
+	}
+	if err := validateStage(stage); err != nil {
 		return Deal{}, err
 	}
 	if valueCents < 0 {
@@ -372,7 +395,10 @@ func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage
 
 // UpdateDeal updates the row with id and returns it.
 func UpdateDeal(ctx context.Context, id int64, name string, orgID, contactID *int64, stage string, valueCents int64, probability int, closeDate string, position int) (Deal, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
+		return Deal{}, err
+	}
+	if err := validateStage(stage); err != nil {
 		return Deal{}, err
 	}
 	if valueCents < 0 {
@@ -381,13 +407,22 @@ func UpdateDeal(ctx context.Context, id int64, name string, orgID, contactID *in
 	if err := validateDate("close_date", closeDate); err != nil {
 		return Deal{}, err
 	}
+	d, err := database()
+	if err != nil {
+		return Deal{}, err
+	}
+	// Stage-change rule: a changed stage resets probability to the stage default;
+	// the caller's probability argument is ignored in that case.
+	cur, err := getDeal(ctx, d, id)
+	if err != nil {
+		return Deal{}, err
+	}
+	if cur.Stage != stage {
+		probability = stageProbability[stage]
+	}
 	if err := execOne(ctx,
 		`UPDATE deals SET name = ?, organization_id = ?, contact_id = ?, stage = ?, value_cents = ?, probability = ?, close_date = ?, position = ? WHERE id = ?`,
 		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, position, id); err != nil {
-		return Deal{}, err
-	}
-	d, err := database()
-	if err != nil {
 		return Deal{}, err
 	}
 	return getDeal(ctx, d, id)
