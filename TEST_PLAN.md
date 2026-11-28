@@ -23,7 +23,7 @@ Assertions:
 Requirement: Organizations and Contacts HTTP routes return 201, 200, 204, 400 or 404 with error JSON bodies per the SPEC HTTP table.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: completed (foundation phase owns this required_file; no open bead; go test ./... passes)
+Bead ID: n/a (no bd bead owns accountable/internal/api/handlers_test.go; Planner must create and map a bead)
 Phase: foundation
 Scenarios:
 - Organizations and Contacts CRUD via httptest on a temporary SQLite DB initialised by InitSchema
@@ -36,7 +36,7 @@ Assertions:
 Requirement: Static serving returns 200 for the root page and for files under web, 404 for missing files, and rejects paths containing two dots.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: completed (same owner as the Organizations and Contacts route row above)
+Bead ID: n/a (no bd bead owns accountable/internal/api/handlers_test.go; Planner must create and map a bead)
 Phase: foundation
 Scenarios:
 - Root page request returns 200 with index.html
@@ -64,7 +64,7 @@ Assertions:
 Requirement: Deals and Activities HTTP routes return the SPEC status codes and JSON shapes.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: completed (full-api phase; handlers_test.go is a full-api required_file; no open bead; go test ./... passes)
+Bead ID: n/a (no bd bead owns accountable/internal/api/handlers_test.go; Planner must create and map a bead)
 Phase: full-api
 Scenarios:
 - Deals and Activities list, create, update, delete via httptest
