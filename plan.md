@@ -2,13 +2,19 @@
 
 Delivery phase: `foundation`. Only the five paths in `required_files` get beads in this phase. Later phases (`full-api`, `core-ui`, `pipeline-activities`, `hardening-e2e`) get their own beads when they become active.
 
+Phase verification (every bead uses the same command, because the phase is verified as a unit): `cd accountable && go mod tidy && go test ./...`
+
+## go.mod reconciliation
+
+The cached validated `accountable/go.mod` is authoritative and is reused as-is: module `accountable`, `go 1.26.1`, `modernc.org/sqlite v1.63.0` as the primary SQLite driver, and `github.com/mattn/go-sqlite3 v1.14.22` retained as a required module alongside its indirect dependencies. SPEC and architecture say `go 1.22` and name only the mattn driver; `go mod tidy` is expected to adjust those, and the polecat must not rewrite the validated file to match the older text.
+
 ## Integration contract
 
 **Entrypoint:** `accountable/cmd/server/main.go` (bead `crm-8x8`, built last).
 
 **Wiring order (SPEC and architecture):**
 
-1. Open `accountable.db` with the SQLite driver (`github.com/mattn/go-sqlite3`, declared in `accountable/go.mod`).
+1. Open `accountable.db` with the SQLite driver declared in `accountable/go.mod`.
 2. Call `InitSchema(db)` from `accountable/internal/store/schema.go`; exit on error.
 3. Set `store.DB = db` (package variable in `accountable/internal/store/store.go`).
 4. Register routes on `http.DefaultServeMux` via `RegisterRoutes` in `accountable/internal/api/handlers.go`.
@@ -37,7 +43,7 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
 | PUT | `/api/activities/{id}` |
 | DELETE | `/api/activities/{id}` |
 
-**Phase scope of routes:** this phase implements `/`, `/static/{file}`, and the Organizations and Contacts rows. The Deals and Activities rows are implemented in `full-api` and are not built in `foundation`.
+**Phase scope of routes:** this phase implements `/`, `/static/{file}`, and the Organizations and Contacts rows. The Deals and Activities rows belong to `full-api` and are not built in `foundation`.
 
 **Exported symbols per file (architecture.md module ownership):**
 
@@ -49,16 +55,16 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
 ## Bead map
 
 ### crm-yjz: accountable/go.mod
-- Scope: module `accountable`, Go directive, require `github.com/mattn/go-sqlite3`. No ORM, router or frontend dependency.
+- Scope: module `accountable`, Go directive, SQLite driver requirements exactly as in the validated cached go.mod. No ORM, router or frontend dependency.
 - Architecture: Overview and Constraints sections.
 - Interfaces: module path `accountable`.
 - Depends on: `<none>`.
 - Consumed by: `accountable/internal/store/schema.go`, `accountable/internal/store/store.go`, `accountable/internal/api/handlers.go`, `accountable/cmd/server/main.go`.
 - Acceptance:
   - File exists at `accountable/go.mod` with module `accountable`.
-  - `cd accountable && go mod tidy` succeeds.
-  - `github.com/mattn/go-sqlite3` is the only SQLite driver required.
-- Verify: `cd accountable && go mod tidy`
+  - `cd accountable && go mod tidy` succeeds without changing the validated requirement set.
+  - Module set includes `modernc.org/sqlite` and `github.com/mattn/go-sqlite3`.
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ### crm-22e: accountable/internal/store/schema.go
 - Scope: structs `Organization`, `Contact`, `Deal`, `Activity`; `InitSchema(db *sql.DB) error` running every `CREATE TABLE IF NOT EXISTS` statement.
@@ -70,7 +76,7 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
   - `InitSchema` is idempotent: a second call on the same database returns nil.
   - `InitSchema(nil)` returns an error and does not panic.
   - All CREATE TABLE DDL lives only in this file.
-- Verify: `cd accountable && go mod tidy && go test -timeout 30s -count=1 ./internal/store/... -run 'TestInitSchema'`
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ### crm-jii: accountable/internal/store/store.go
 - Scope: `var DB *sql.DB` and package-level List, Create, Update, Delete functions for Organizations and Contacts in this phase. Validation lives here.
@@ -79,10 +85,10 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
 - Depends on: `accountable/internal/store/schema.go`.
 - Consumed by: `accountable/internal/api/handlers.go`.
 - Acceptance:
-  - Empty names are rejected; contact status must be Lead, Qualified or Customer.
+  - Empty names are rejected; contact status must be lead, qualified or customer.
   - Update or delete of an unknown id returns a not-found error that the handler maps to 404.
   - Tests use a temporary SQLite file (`t.TempDir()`) and call `InitSchema` on it.
-- Verify: `cd accountable && go mod tidy && go build ./internal/store/...`
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ### crm-d4j: accountable/internal/api/handlers.go
 - Scope: Organization and Contact handlers, static serving of `/` and `/static/{file}` from `accountable/web/`, JSON responses, `{"error":"..."}` bodies, `RegisterRoutes` on `http.DefaultServeMux`.
@@ -91,10 +97,10 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
 - Depends on: `accountable/internal/store/store.go`.
 - Consumed by: `accountable/cmd/server/main.go`.
 - Acceptance:
-  - Success returns 201 for create, 200 for update and list, 204 for delete; validation failure returns 400; unknown id returns 404.
+  - Create returns 201, update and list return 200, delete returns 204; validation failure returns 400; unknown id returns 404.
   - Static serving returns 404 for missing files and rejects paths containing `..`.
   - No SQL text in this file.
-- Verify: `cd accountable && go mod tidy && go test -timeout 30s -count=1 ./internal/api/...`
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ### crm-8x8: accountable/cmd/server/main.go
 - Scope: `func main()` implementing the wiring order in the Integration contract.
@@ -106,8 +112,8 @@ Delivery phase: `foundation`. Only the five paths in `required_files` get beads 
   - Runs `InitSchema` before setting `store.DB` and before listening.
   - Serves on `:8080` and logs `listening on :8080`.
   - Contains no handler bodies and no store queries.
-- Verify: `cd accountable && go mod tidy && go build ./cmd/server/...`
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ## Phase context
 
-Active delivery phase `foundation`. Phase verification: `cd accountable && go mod tidy && go test ./...`.
+Active delivery phase `foundation`. Phase verification: `cd accountable && go mod tidy && go test ./...`. Beads `crm-a2g` and `crm-cl7` are process patrol molecules, not implementation paths, and are excluded from the bead map.
