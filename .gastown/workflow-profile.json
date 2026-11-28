@@ -141,9 +141,10 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "search-and-dashboard-api",
+    "active_phase_id": "week1-ui",
     "completed_phase_ids": [
-      "auth-and-attribution"
+      "auth-and-attribution",
+      "search-and-dashboard-api"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
