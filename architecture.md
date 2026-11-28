@@ -179,7 +179,7 @@ Complete CRUD for Deals and Activities in `accountable/internal/api/handlers.go`
 
 ### core-ui
 
-Core single-page app in `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables with list, create, edit and delete, the Deals table, and Dashboard summary numbers. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`, plus a grep contract confirming that `accountable/web/index.html` contains the dashboard, organizations, contacts, deals and pipeline section markers. Browser behaviour for this phase is verified by the hardening-e2e Playwright suite; core-ui owns no separate test file.
+Core single-page app in `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables with list, create, edit and delete, the Deals table, and Dashboard summary numbers. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`, plus a grep contract confirming that `accountable/web/index.html` contains the dashboard, organizations, contacts, deals and pipeline section markers. Browser behaviour for this phase is verified by the hardening-e2e Playwright suite; core-ui requirements are mapped to explicit gates and browser owners in the "UI requirement test ownership" section.
 
 ### pipeline-activities
 
@@ -213,6 +213,3 @@ Unit test structure: tests live beside the code they cover. `accountable/interna
 
 Runtime smoke test: start the server with `cd accountable && go run ./cmd/server`, confirm the log line `listening on :8080`, then request `GET /` and `GET /api/organizations` and expect 200. The Playwright suite in `accountable/e2e/` repeats this path through the browser.
 
-## Core-ui test ownership
-
-The core-ui phase owns no new test file. SPEC limits the layout to the listed files, and `accountable/e2e/navigation.spec.ts` belongs to hardening-e2e, so core-ui cannot claim it. `accountable/internal/api/handlers_test.go` belongs to full-api and is not a core-ui file. Core-ui verification therefore has three parts: `go test ./...` for the backend that serves the assets, `node --check accountable/web/app.js` for script syntax, and a grep contract in `qa_verify_command` for the five section markers in `accountable/web/index.html`. Interactive behaviour (navigation switching, tables, forms) is verified by hardening-e2e in `accountable/e2e/navigation.spec.ts`, `accountable/e2e/organizations.spec.ts`, `accountable/e2e/contacts.spec.ts` and `accountable/e2e/dashboard.spec.ts`. Core-ui's accepted gate is therefore the phase's `qa_verify_command` plus those downstream browser checks.
