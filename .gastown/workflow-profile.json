@@ -94,31 +94,16 @@
         "required_files": [
           "accountable/web/index.html",
           "accountable/web/app.js",
-          "accountable/web/style.css"
+          "accountable/web/style.css",
+          "accountable/package.json",
+          "accountable/playwright.config.ts"
         ],
         "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
         "depends_on": [
           "search-and-dashboard-api"
         ],
-        "spec_focus": "week1-ui"
-      },
-      {
-        "id": "week1-e2e-harness",
-        "title": "week1-e2e-harness",
-        "required_files": [
-          "accountable/package.json",
-          "accountable/playwright.config.ts",
-          "accountable/e2e/harness.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list",
-        "depends_on": [
-          "week1-ui"
-        ],
-        "spec_focus": "week1-e2e",
+        "spec_focus": "week1-ui",
         "file_dependencies": {
-          "accountable/e2e/harness.spec.ts": [
-            "accountable/playwright.config.ts"
-          ],
           "accountable/playwright.config.ts": [
             "accountable/package.json"
           ]
@@ -128,6 +113,7 @@
         "id": "week1-e2e",
         "title": "week1-e2e",
         "required_files": [
+          "accountable/e2e/harness.spec.ts",
           "accountable/e2e/auth.spec.ts",
           "accountable/e2e/search.spec.ts",
           "accountable/e2e/navigation.spec.ts",
@@ -140,24 +126,24 @@
         ],
         "qa_verify_command": "cd accountable && go test ./... && npx playwright test",
         "depends_on": [
-          "week1-ui",
-          "week1-e2e-harness"
+          "week1-ui"
         ],
         "spec_focus": "week1-e2e",
         "file_dependencies": {
           "accountable/e2e/auth.spec.ts": [
+            "accountable/playwright.config.ts"
+          ],
+          "accountable/e2e/harness.spec.ts": [
             "accountable/playwright.config.ts"
           ]
         }
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "week1-e2e",
+    "active_phase_id": "week1-ui",
     "completed_phase_ids": [
       "auth-and-attribution",
-      "search-and-dashboard-api",
-      "week1-ui",
-      "week1-e2e-harness"
+      "search-and-dashboard-api"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,

@@ -160,24 +160,17 @@ delivery_phases:
       - accountable/web/index.html
       - accountable/web/app.js
       - accountable/web/style.css
-    qa_verify_command: 'cd accountable && go test ./... && cd .. && node --check accountable/web/app.js'
-    depends_on: [search-and-dashboard-api]
-  - id: week1-e2e-harness
-    title: week1-e2e-harness
-    spec_focus: week1-e2e
-    required_files:
       - accountable/package.json
       - accountable/playwright.config.ts
-      - accountable/e2e/harness.spec.ts
-    qa_verify_command: 'cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list'
-    depends_on: [week1-ui]
+    qa_verify_command: 'cd accountable && go test ./... && cd .. && node --check accountable/web/app.js'
+    depends_on: [search-and-dashboard-api]
     file_dependencies:
       accountable/playwright.config.ts: [accountable/package.json]
-      accountable/e2e/harness.spec.ts: [accountable/playwright.config.ts]
   - id: week1-e2e
     title: week1-e2e
     spec_focus: week1-e2e
     required_files:
+      - accountable/e2e/harness.spec.ts
       - accountable/e2e/auth.spec.ts
       - accountable/e2e/search.spec.ts
       - accountable/e2e/navigation.spec.ts
@@ -188,8 +181,9 @@ delivery_phases:
       - accountable/e2e/activities.spec.ts
       - accountable/e2e/dashboard.spec.ts
     qa_verify_command: 'cd accountable && go test ./... && npx playwright test'
-    depends_on: [week1-ui, week1-e2e-harness]
+    depends_on: [week1-ui]
     file_dependencies:
+      accountable/e2e/harness.spec.ts: [accountable/playwright.config.ts]
       accountable/e2e/auth.spec.ts: [accountable/playwright.config.ts]
 ```
 
@@ -207,14 +201,11 @@ Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-ins
 
 ### week1-ui
 
-Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display and enriched dashboard and pipeline. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
+Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display and enriched dashboard and pipeline. This phase also creates `accountable/package.json` and `accountable/playwright.config.ts`, the Playwright dependency manifest and config with `baseURL` `http://localhost:8080` and a `webServer` entry running `cd accountable && go run ./cmd/server`. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
 
-### week1-e2e-harness
-
-This phase owns the harness test file `accountable/e2e/harness.spec.ts`. The spec asserts that `accountable/playwright.config.ts` sets `baseURL` to `http://localhost:8080` and declares a `webServer` entry that runs `cd accountable && go run ./cmd/server`, so the harness is proven by a real Playwright test rather than a manifest check alone. Create `accountable/package.json` and `accountable/playwright.config.ts` with the Playwright dependency. Verified by `cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list`. Every feature spec, including `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts`, belongs to the week1-e2e phase.
 ### week1-e2e
 
-Add `accountable/e2e/auth.spec.ts`, `accountable/e2e/search.spec.ts` and update the existing Playwright specs (`navigation`, `organizations`, `contacts`, `deals`, `pipeline`, `activities`, `dashboard`) to sign in and verify Week 1 requirements with real click/type actions followed by DOM or API state checks. Verified by `cd accountable && go test ./... && npx playwright test`.
+This phase owns the ten Playwright spec files under `accountable/e2e/`. It adds `accountable/e2e/harness.spec.ts`, a real Playwright test that asserts the baseURL and webServer configuration from the week1-ui config, plus `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts`. It updates the existing specs (`navigation`, `organizations`, `contacts`, `deals`, `pipeline`, `activities`, `dashboard`) to sign in and verify Week 1 requirements with real click/type actions followed by DOM or API state checks. Dependencies come from `accountable/package.json` (delivered in week1-ui). Verified by `cd accountable && go test ./... && npx playwright test`.
 
 ## E2E / integration testing
 
