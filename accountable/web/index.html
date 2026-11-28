@@ -23,6 +23,9 @@
     <header class="top-bar">
       <nav id="top-nav" class="top-nav">
         <button type="button" class="nav-link" data-view="dashboard" id="nav-dashboard">Dashboard</button>
+        <button type="button" class="nav-link" data-view="organizations" id="nav-organizations">Organizations</button>
+        <button type="button" class="nav-link" data-view="contacts" id="nav-contacts">Contacts</button>
+        <button type="button" class="nav-link" data-view="deals" id="nav-deals">Deals</button>
         <button type="button" class="nav-link" data-view="pipeline" id="nav-pipeline">Pipeline</button>
       </nav>
       <div class="top-bar-right">
@@ -54,12 +57,103 @@
             <span id="dash-won-month" class="metric-value">$0</span>
           </div>
         </div>
+        <div class="metrics">
+          <div class="metric-card">
+            <span class="metric-label">Open pipeline value</span>
+            <span id="dash-open-value" class="metric-value">$0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Open deals</span>
+            <span id="dash-open-count" class="metric-value">0</span>
+          </div>
+        </div>
+        <h3>Stage breakdown</h3>
+        <div id="dash-stage-chart" class="stage-chart"></div>
+        <h3>Overdue follow-ups</h3>
+        <ul id="dash-overdue" class="followups"></ul>
+        <h3>Upcoming follow-ups</h3>
+        <ul id="dash-upcoming" class="followups"></ul>
         <h3>Stage totals</h3>
         <ul id="dash-stage-totals" class="stage-totals"></ul>
       </section>
 
+      <section id="view-organizations" class="view hidden">
+        <h2>Organizations</h2>
+        <div class="toolbar">
+          <input id="org-filter" type="search" placeholder="Filter organizations" autocomplete="off">
+          <button type="button" id="org-new">New organization</button>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Industry</th><th>Created by</th><th>Updated by</th><th></th></tr></thead>
+          <tbody id="org-table-body"></tbody>
+        </table>
+        <form id="org-form" class="entity-form hidden">
+          <input type="hidden" id="org-id">
+          <label for="org-name-input">Name</label>
+          <input id="org-name-input" name="name" required>
+          <label for="org-industry">Industry</label>
+          <input id="org-industry" name="industry">
+          <button type="submit" id="org-save">Save organization</button>
+          <button type="button" id="org-cancel">Cancel</button>
+        </form>
+      </section>
+
+      <section id="view-contacts" class="view hidden">
+        <h2>Contacts</h2>
+        <div class="toolbar">
+          <input id="contact-filter" type="search" placeholder="Filter contacts" autocomplete="off">
+          <select id="contact-org-filter"><option value="">All organizations</option></select>
+          <button type="button" id="contact-new">New contact</button>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Organization</th><th>Created by</th><th>Updated by</th><th></th></tr></thead>
+          <tbody id="contact-table-body"></tbody>
+        </table>
+        <form id="contact-form" class="entity-form hidden">
+          <input type="hidden" id="contact-id">
+          <label for="contact-name-input">Name</label>
+          <input id="contact-name-input" name="name" required>
+          <label for="contact-email">Email</label>
+          <input id="contact-email" name="email" type="email">
+          <label for="contact-org">Organization</label>
+          <select id="contact-org"><option value="">None</option></select>
+          <button type="submit" id="contact-save">Save contact</button>
+          <button type="button" id="contact-cancel">Cancel</button>
+        </form>
+      </section>
+
+      <section id="view-deals" class="view hidden">
+        <h2>Deals</h2>
+        <div class="toolbar">
+          <input id="deal-filter" type="search" placeholder="Filter deals" autocomplete="off">
+          <select id="deal-stage-filter"><option value="">All stages</option></select>
+          <button type="button" id="deal-new">New deal</button>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Stage</th><th>Value</th><th>Organization</th><th>Created by</th><th>Updated by</th><th></th></tr></thead>
+          <tbody id="deal-table-body"></tbody>
+        </table>
+        <form id="deal-form" class="entity-form hidden">
+          <input type="hidden" id="deal-id">
+          <label for="deal-name-input">Name</label>
+          <input id="deal-name-input" name="name" required>
+          <label for="deal-stage">Stage</label>
+          <select id="deal-stage"></select>
+          <label for="deal-value">Value (USD)</label>
+          <input id="deal-value" name="value" type="number" min="0" step="1">
+          <label for="deal-org-select">Organization</label>
+          <select id="deal-org-select"><option value="">None</option></select>
+          <button type="submit" id="deal-save">Save deal</button>
+          <button type="button" id="deal-cancel">Cancel</button>
+        </form>
+      </section>
+
       <section id="view-pipeline" class="view hidden">
         <h2>Pipeline</h2>
+        <div id="pipeline-summary" class="pipeline-summary">
+          <span>Open pipeline: <strong id="pipeline-open-value">$0</strong></span>
+          <span>Expected revenue: <strong id="pipeline-expected-value">$0</strong></span>
+        </div>
         <div id="pipeline-board" class="pipeline-board"></div>
       </section>
     </main>
