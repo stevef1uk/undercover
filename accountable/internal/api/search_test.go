@@ -1,13 +1,67 @@
 package api_test
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"accountable/internal/api"
+	"accountable/internal/store"
+
+	_ "modernc.org/sqlite"
 )
+
+var searchDBSeq atomic.Int64
+
+// openSearchTestDB creates a private in-memory SQLite database with the schema
+// applied and points store.DB at it for the duration of the test.
+func openSearchTestDB(t *testing.T) {
+	t.Helper()
+	dsn := fmt.Sprintf("file:searchtest%d?mode=memory&cache=shared", searchDBSeq.Add(1))
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatalf("open test db: %v", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := store.InitSchema(db); err != nil {
+		_ = db.Close()
+		t.Fatalf("init schema: %v", err)
+	}
+	prev := store.DB
+	store.DB = db
+	t.Cleanup(func() {
+		store.DB = prev
+		_ = db.Close()
+	})
+}
+
+type searchBody struct {
+	Organizations []map[string]any `json:"organizations"`
+	Contacts      []map[string]any `json:"contacts"`
+	Deals         []map[string]any `json:"deals"`
+}
+
+func runSearch(t *testing.T, url string) searchBody {
+	t.Helper()
+	mux := http.NewServeMux()
+	api.RegisterRoutes(mux)
+	req := httptest.NewRequest(http.MethodGet, url, nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body %s", rec.Code, rec.Body.String())
+	}
+	var body searchBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return body
+}
 
 // TestSearchEmptyQueryReturnsNonNullArrays checks that an empty or missing q
 // returns status 200 and all three category arrays as [] rather than null.
@@ -42,5 +96,47 @@ func TestSearchEmptyQueryReturnsNonNullArrays(t *testing.T) {
 				t.Fatalf("expected non-null arrays, got %s", rec.Body.String())
 			}
 		})
+	}
+}
+
+// TestSearchIsCaseInsensitive covers K1: "acme" matches "Acme Corp" regardless
+// of letter case in the query or the stored name.
+func TestSearchIsCaseInsensitive(t *testing.T) {
+	openSearchTestDB(t)
+	ctx := context.Background()
+	if _, err := store.CreateOrganization(ctx, "Acme Corp", "", "", ""); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	if _, err := store.CreateOrganization(ctx, "Globex", "", "", ""); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+
+	for _, q := range []string{"acme", "ACME", "AcMe"} {
+		t.Run(q, func(t *testing.T) {
+			body := runSearch(t, "/api/search?q="+q)
+			if len(body.Organizations) != 1 {
+				t.Fatalf("organizations len = %d, want 1; body %+v", len(body.Organizations), body)
+			}
+			if name, _ := body.Organizations[0]["name"].(string); name != "Acme Corp" {
+				t.Fatalf("organization name = %q, want %q", name, "Acme Corp")
+			}
+		})
+	}
+}
+
+// TestSearchCapsEachCategoryAtTen covers K2: each category returns at most 10
+// results, and exactly 10 when more than 10 match.
+func TestSearchCapsEachCategoryAtTen(t *testing.T) {
+	openSearchTestDB(t)
+	ctx := context.Background()
+	for i := 1; i <= 12; i++ {
+		if _, err := store.CreateOrganization(ctx, fmt.Sprintf("Widget %02d", i), "", "", ""); err != nil {
+			t.Fatalf("create org %d: %v", i, err)
+		}
+	}
+
+	body := runSearch(t, "/api/search?q=widget")
+	if len(body.Organizations) != 10 {
+		t.Fatalf("organizations len = %d, want exactly 10", len(body.Organizations))
 	}
 }
