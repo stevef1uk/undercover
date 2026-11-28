@@ -1,19 +1,27 @@
 package api
 
 import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	_ "modernc.org/sqlite"
+
+	"accountable/internal/store"
 )
 
+var dbSeq atomic.Int64
+
 // chdirModuleRoot moves the working directory to the module root (accountable/)
-// so the default webDir ("web") resolves. go test runs with cwd set to the
-// package directory, so we climb two levels from internal/api.
+// so the default webDir ("web") resolves. Tests run in internal/api, so climb two levels.
 func chdirModuleRoot(t *testing.T) {
 	t.Helper()
 	prev, err := os.Getwd()
@@ -32,14 +40,55 @@ func newTestMux() *http.ServeMux {
 	return mux
 }
 
-// expectedStatus returns 200 when the file is present under web/ and 404 when
-// it is absent. The frontend files belong to a later phase, so the foundation
-// phase must serve whatever exists and 404 the rest.
+// openTestDB creates a private in-memory SQLite database with the schema applied
+// and points store.DB at it for the duration of the test.
+func openTestDB(t *testing.T) {
+	t.Helper()
+	dsn := fmt.Sprintf("file:apitest%d?mode=memory&cache=shared", dbSeq.Add(1))
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatalf("open test db: %v", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := store.InitSchema(db); err != nil {
+		_ = db.Close()
+		t.Fatalf("init schema: %v", err)
+	}
+	prev := store.DB
+	store.DB = db
+	t.Cleanup(func() {
+		store.DB = prev
+		_ = db.Close()
+	})
+}
+
+func doRequest(mux *http.ServeMux, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+// expectedStatus returns 200 when web/<relPath> exists and 404 otherwise.
 func expectedStatus(relPath string) int {
 	if _, err := os.Stat(filepath.Join("web", relPath)); err == nil {
 		return http.StatusOK
 	}
 	return http.StatusNotFound
+}
+
+// assertErrorBody checks that body is a JSON object with a non-empty "error" string.
+func assertErrorBody(t *testing.T, body string) {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatalf("error body is not JSON: %v (body: %s)", err, body)
+	}
+	msg, ok := m["error"].(string)
+	if !ok || msg == "" {
+		t.Fatalf("error body = %s, want non-empty \"error\" string", body)
+	}
 }
 
 func TestIndexAndStaticRoutes(t *testing.T) {
@@ -55,12 +104,9 @@ func TestIndexAndStaticRoutes(t *testing.T) {
 		{name: "static existing-or-absent file", path: "/static/style.css", wantStatus: expectedStatus("style.css")},
 		{name: "static missing file is 404", path: "/static/does-not-exist.css", wantStatus: http.StatusNotFound},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
-			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, req)
+			rec := doRequest(mux, http.MethodGet, tc.path, "")
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("GET %s: status = %d, want %d", tc.path, rec.Code, tc.wantStatus)
 			}
@@ -73,9 +119,7 @@ func TestStaticRejectsDotDot(t *testing.T) {
 	mux := newTestMux()
 
 	for _, p := range []string{"/static/../go.mod", "/static/..%2Fgo.mod", "/static/..%2F..%2Fetc%2Fpasswd"} {
-		req := httptest.NewRequest(http.MethodGet, p, nil)
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
+		rec := doRequest(mux, http.MethodGet, p, "")
 		if rec.Code == http.StatusOK {
 			t.Fatalf("GET %s returned 200; traversal must be rejected", p)
 		}
@@ -87,20 +131,79 @@ func TestStaticRejectsDotDot(t *testing.T) {
 
 func TestInvalidJSONReturnsJSONError(t *testing.T) {
 	chdirModuleRoot(t)
+	openTestDB(t)
 	mux := newTestMux()
 
-	req := httptest.NewRequest(http.MethodPost, "/api/organizations", strings.NewReader("{not-json"))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
+	rec := doRequest(mux, http.MethodPost, "/api/organizations", "{not-json")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid JSON: status = %d, want 400 (body: %s)", rec.Code, rec.Body.String())
 	}
 	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
 		t.Fatalf("Content-Type = %q, want application/json", ct)
 	}
-	if !strings.Contains(rec.Body.String(), `"error"`) {
-		t.Fatalf("400 body = %q, want {\"error\":...}", rec.Body.String())
+	assertErrorBody(t, rec.Body.String())
+}
+
+func TestCreateOrganizationReturns201(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	body := `{"name":"Acme","website":"https://acme.example","industry":"Tools","notes":"key account"}`
+	rec := doRequest(mux, http.MethodPost, "/api/organizations", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/organizations: status = %d, want 201 (body: %s)", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Fatalf("Content-Type = %q, want application/json", ct)
+	}
+	var org store.Organization
+	if err := json.Unmarshal(rec.Body.Bytes(), &org); err != nil {
+		t.Fatalf("response is not an Organization JSON: %v (body: %s)", err, rec.Body.String())
+	}
+	if org.ID == 0 || org.Name != "Acme" {
+		t.Fatalf("created org = %+v, want non-zero ID and name Acme", org)
+	}
+}
+
+func TestUpdateAndDeleteUnknownOrganizationReturn404(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{name: "PUT unknown id", method: http.MethodPut, path: "/api/organizations/999999",
+			body: `{"name":"Ghost","website":"","industry":"","notes":""}`},
+		{name: "DELETE unknown id", method: http.MethodDelete, path: "/api/organizations/999999"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doRequest(mux, tc.method, tc.path, tc.body)
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("%s %s: status = %d, want 404 (body: %s)", tc.method, tc.path, rec.Code, rec.Body.String())
+			}
+			assertErrorBody(t, rec.Body.String())
+		})
+	}
+}
+
+func TestDeleteExistingOrganizationReturns204(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	org, err := store.CreateOrganization(context.Background(), "Doomed", "", "", "")
+	if err != nil {
+		t.Fatalf("seed organization: %v", err)
+	}
+	path := fmt.Sprintf("/api/organizations/%d", org.ID)
+	rec := doRequest(mux, http.MethodDelete, path, "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE %s: status = %d, want 204 (body: %s)", path, rec.Code, rec.Body.String())
 	}
 }
