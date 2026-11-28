@@ -1,103 +1,90 @@
-# Test Plan — accountable (crm)
+# Test Plan — accountable CRM
 
 ## Requirements → tests
 
 ### foundation
-Requirement: Schema, package-level store validation and CRUD for Organizations and Contacts; HTTP Organizations and Contacts routes; server serves `/` and `/static/{file}`.
-Level: unit
-Test file: accountable/internal/store/store_test.go
-Bead ID: closed
-Phase: foundation
-Scenarios:
-- Organization name empty or over 200 runes returns an error.
-- Contact name empty or over 200 runes returns an error; status outside {lead, qualified, customer} is rejected; status "" lists all.
-- InitSchema creates tables on a temporary SQLite file; store.DB is set in each test.
-Assertions:
-- Create/Update/Delete return the stored row and a non-nil error only on rule violations.
-- CREATE TABLE text appears only in schema.go.
-
-Requirement: HTTP Organizations and Contacts routes return SPEC status codes and `{"error":"..."}` bodies.
+Requirement: Organizations and Contacts HTTP API (list, create, PUT update, delete) with 400/404 error bodies; server serves / and /static/{file} and rejects paths containing "..".
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: foundation
 Scenarios:
-- POST organization returns 201; invalid name returns 400; PUT unknown id returns 404; DELETE returns 204, then 404.
-- GET /api/contacts?status=lead returns only lead rows.
-- GET / returns 200; missing static file returns 404; paths containing `..` are rejected.
+- GET /api/organizations returns 200 JSON array; POST returns 201; PUT returns 200; DELETE returns 204; unknown id returns 404.
+- POST /api/organizations with empty name or name over 200 runes returns 400.
+- POST and PUT /api/contacts with status outside {lead, qualified, customer} return 400.
+- GET /api/contacts?status=lead returns only lead contacts.
+- GET /static/{file} returns 200 for a file under web/, 404 for a missing file, and any path containing ".." is rejected.
 Assertions:
-- Status codes match the HTTP table; API responses have Content-Type application/json.
-- Error bodies decode to an object with key "error".
+- Status codes match the SPEC HTTP table exactly.
+- Error bodies decode to an object with a non-empty string key "error".
+- Decoded JSON values match request values (id, name, status, organization_id, created_at in RFC3339 UTC).
 
 ### full-api
-Requirement: Complete CRUD for Deals and Activities; UpdateDeal sets probability to the stage default on stage change and stores the supplied probability when the stage is unchanged.
-Level: unit
-Test file: accountable/internal/store/store_test.go
-Bead ID: closed
-Phase: full-api
-Scenarios:
-- New deal defaults to stage "New"; stage change to Won sets probability 100 regardless of the supplied value.
-- Unchanged stage stores the supplied probability; probability outside 0-100 and valueCents < 0 are rejected.
-- Activity type outside {note, call, email} and empty description are rejected; ListActivities returns newest first.
-Assertions:
-- Stage defaults: New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0.
-
-Requirement: Deals and Activities HTTP routes return SPEC status codes and JSON bodies.
+Requirement: Deals and Activities CRUD; a stage change sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) and ignores the supplied probability; an unchanged stage stores the supplied probability.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: full-api
 Scenarios:
-- POST /api/deals returns 201; invalid stage returns 400; PUT and DELETE on unknown id return 404; DELETE valid id returns 204.
-- GET /api/activities?contact_id=&deal_id= filters rows; POST/PUT/DELETE activities return 201/200/204.
+- POST /api/deals with no stage yields stage New and probability 10 with status 201.
+- PUT /api/deals/{id} with a changed stage ignores the supplied probability and stores the stage default.
+- PUT /api/deals/{id} with the same stage stores the supplied probability.
+- POST /api/deals with valueCents < 0, probability outside 0-100, or invalid stage returns 400.
+- GET /api/activities?contact_id=&deal_id= returns newest first and is filtered by the query.
+- POST /api/activities with type outside {note, call, email} or empty description returns 400.
+- PUT /api/activities/{id} updates done; DELETE returns 204; unknown id returns 404.
 Assertions:
-- Bodies decode to Deal and Activity shapes with matching probability and status values.
+- Decoded deal.probability equals the stage table value after a stage change.
+- Decoded deal.value_cents equals the request value.
+- Activity list is ordered descending by happened_at.
+- Every error body is {"error":"..."} with status 400 or 404.
 
 ### core-ui
-Requirement: Single-page app with navigation across five sections, active nav item marked; Organizations and Contacts list/create/edit/delete; Deals table; Dashboard summary numbers.
-Level: ui
-Test file: accountable/e2e/navigation.spec.ts
-Bead ID: crm-aw2, crm-wj0, crm-3km
+Requirement: Five navigable sections; Organizations and Contacts tables with list, create, edit, delete; Deals table; Dashboard summary numbers derived from /api/deals; deal values rendered as USD from integer cents.
+Level: integration
+Test file: accountable/internal/api/handlers_test.go
+Bead ID: crm-aw2 (index.html), crm-wj0 (app.js), crm-3km (style.css)
 Phase: core-ui
 Scenarios:
-- Click each of the five nav items; only the matching section is visible; the active nav item has aria-current or an active class.
-- Each section is reachable by getByRole.
+- GET /api/organizations, GET /api/contacts?status=, and GET /api/deals return 200 JSON arrays that the SPA consumes.
+- Grep and node --check gates from the phase verify command confirm the five section markers and valid JS syntax. These are smoke gates, not behaviour tests.
+- Browser behaviour for these rows is owned by the hardening-e2e specs.
 Assertions:
-- After clicking Contacts, the Contacts section is visible and the Dashboard section is hidden.
-- The test fails if any major section is missing from the DOM.
-
-Requirement: Organizations create, edit and delete through the UI; empty state shown when no rows remain.
-Level: ui
-Test file: accountable/e2e/organizations.spec.ts
-Bead ID: crm-wj0
-Phase: core-ui
-Scenarios:
-- Fill the organization form and submit; the new row appears in the table.
-- Edit the row and save; the updated name is shown. Delete the row; the empty state appears.
-Assertions:
-- Each action is a real click, submit or type followed by a DOM check and a GET /api/organizations check.
+- Handler responses decode to arrays whose objects carry the field names the SPA reads.
+- The phase verify command exits 0.
+- index.html contains dashboard, organizations, contacts, deals and pipeline markers.
 
 ### pipeline-activities
-Requirement: Pipeline board with six stage columns; drag-and-drop changes stage via PUT /api/deals/{id}; create deal from a column; activity logging; follow-up on Dashboard; late open deals highlighted.
-Level: ui
-Test file: accountable/e2e/pipeline.spec.ts
+Requirement: Six-column pipeline board; drag-and-drop stage change via PUT /api/deals/{id}; create deal from a column; activity logging; Dashboard follow-up display; late open deals highlighted.
+Level: integration
+Test file: accountable/internal/api/handlers_test.go
 Bead ID: pending
 Phase: pipeline-activities
 Scenarios:
-- Six stage columns are visible; a deal card appears in its stage column.
-- Moving a card to another column updates the stage and is confirmed by GET /api/deals.
+- PUT /api/deals/{id} with a new stage from a drag action returns 200 and the stored stage matches.
+- POST /api/deals with a stage from a column creates the deal in that column.
+- POST /api/activities with a follow_up date is returned by GET /api/activities for the same contact or deal.
+- A deal with close_date before today and an open stage is identified as late by the API response fields.
 Assertions:
-- Stage in the API response matches the column the card was dropped into.
+- Stage in the response equals the requested stage.
+- follow_up and close_date are returned as YYYY-MM-DD strings.
+- Late detection uses the close_date field only; no extra fields are invented.
 
 ### hardening-e2e
-Requirement: Full Playwright suite covering navigation, organizations, contacts, deals, pipeline, activities and dashboard; empty states; error handling.
+Requirement: Playwright suite covering navigation, organizations, contacts, deals, pipeline, activities and dashboard against a live server on localhost:8080, with empty states and error handling.
 Level: ui
-Test file: accountable/e2e/contacts.spec.ts
+Test file: accountable/e2e/navigation.spec.ts
 Bead ID: pending
 Phase: hardening-e2e
 Scenarios:
-- Contacts status filter shows the correct subset for All, Lead, Qualified and Customer.
-- Create, edit and delete a contact through the UI.
-- Deals: value rendered as USD currency; late open deals carry a distinct highlight.
+- Clicking each of the five nav items shows only its section and marks it active.
+- Create, edit, and delete an organization through the UI; the empty state appears after the last delete.
+- Status filter on contacts (All, Lead, Qualified, Customer) shows the correct subset after a real click.
+- Create a deal, check the currency-formatted value, and confirm late open deals are visually distinct.
+- Drag a deal card to another column; the card moves and GET /api/deals shows the new stage.
+- Log an activity against a contact, see it in the timeline, see the follow-up on the Dashboard, and mark it done.
+- Dashboard numbers change after creating a deal or activity.
 Assertions:
-- Each interactive step is followed by a DOM check and an API state check.
+- Each assertion follows a real click, submit, or type action.
+- The suite fails if a major section is missing from the DOM.
+- Selectors use getByRole, getByText, or getByLabel.
