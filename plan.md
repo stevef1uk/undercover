@@ -1,96 +1,63 @@
-# Implementation plan — phase week1-e2e
+# Implementation plan: phase week1-e2e
 
-Scope: the 9 Playwright specs in `accountable/e2e/` listed in `required_files`. No Go or frontend source changes belong to this phase. Verification: `cd accountable && go test ./... && npx playwright test`.
+Verify: `cd accountable && go test ./... && npx playwright test`. This phase creates no new beads and covers only the nine paths in `required_files`. Resource endpoints (organizations, contacts, deals, activities) are defined in backend.md's HTTP API Summary; this plan refers to them by resource name.
 
-## Shared findings from QA rework
+## Shared acceptance rules
 
-- The request fixture calls POST `/api/*` without a session, so seeding returns 401 `not signed in`. Every spec must sign in first, through the UI sign-in view or `POST /api/auth/login`, before any seed request.
-- `accountable/web/index.html` exposes sections as `#view-*`, not `#section-*`. Specs must target `#view-<name>` or role-based locators (`getByRole`), and must not depend on `#section-*`.
-- Some nav buttons (`#nav-deals`, `#nav-organizations`, `#nav-pipeline`) are not visible until the teammate is signed in. Specs must sign in before clicking nav.
-- Queue order: crm-vnm (dashboard) first, then crm-u4r, crm-yi8, crm-3ce, crm-ce2, crm-684, crm-bjw, crm-edf, and crm-48q last (activities, currently in progress). Re-run the full Verify after each bead.
+- Seed calls that write a resource (create, update, delete) must run after signing in on the same browser context. The unauthenticated `request` fixture returns 401 `not signed in`.
+- Selectors come from `accountable/web/index.html`: `#nav-<section>` for nav items and `#section-<section>` for sections, with the `active` class when shown.
+- Interactive checks use a real click, submit or type, followed by a DOM assertion or a GET on the matching resource list.
+- Do not weaken an assertion to pass. If an id named here is missing from the markup, report it to week1-ui instead of adding a fake hook.
 
 ## Bead map
 
-### crm-vnm: accountable/e2e/dashboard.spec.ts
-- Scope: Dashboard shows pipeline value, open deal count, follow-ups and recent activity; numbers change after a deal or activity is created.
-- Architecture: week1-e2e row for dashboard in E2E / integration testing; dashboard metrics from backend.md.
-- Interfaces: none (consumes GET `/api/dashboard`, POST `/api/deals`, POST `/api/activities`).
-- Depends on: accountable/internal/api/handlers.go (already delivered); accountable/web/index.html `#view-dashboard`.
-- Consumed by: none.
-- Acceptance: sign in first; read dashboard KPIs; create a deal via API and assert open deal count increments; assert organization count matches GET `/api/organizations`.
-- Verify: `cd accountable && npx playwright test e2e/dashboard.spec.ts`
-
-### crm-u4r: accountable/e2e/pipeline.spec.ts
-- Scope: six stage columns visible; a deal card appears in its stage column; a UI stage change moves the card and is confirmed by GET `/api/deals`.
-- Architecture: week1-e2e pipeline row.
-- Interfaces: none.
-- Depends on: crm-vnm (sign-in helper pattern).
-- Consumed by: none.
-- Acceptance: sign in; navigate with a visible nav button; assert six columns; create deal with stage; assert the card in its column; change stage and confirm via API list.
-- Verify: `cd accountable && npx playwright test e2e/pipeline.spec.ts`
-
-### crm-yi8: accountable/e2e/deals.spec.ts
-- Scope: create, edit and delete a deal; value rendered as USD currency; late open deals visually distinct.
-- Architecture: week1-e2e deals row.
-- Interfaces: none.
-- Depends on: crm-u4r.
-- Consumed by: none.
-- Acceptance: sign in; create via form; edit via API updates stage and the table row; delete removes row; currency text matches USD format.
-- Verify: `cd accountable && npx playwright test e2e/deals.spec.ts`
-
-### crm-3ce: accountable/e2e/organizations.spec.ts
-- Scope: create, edit and delete an organization; empty state appears after the last delete.
-- Architecture: week1-e2e organizations row.
-- Interfaces: none.
-- Depends on: crm-yi8.
-- Consumed by: none.
-- Acceptance: sign in; create through the form; edit row; delete; empty-state text visible when none remain.
-- Verify: `cd accountable && npx playwright test e2e/organizations.spec.ts`
-
-### crm-ce2: accountable/e2e/contacts.spec.ts
-- Scope: status filter (All, Lead, Qualified, Customer) shows the correct subset; create, edit and delete a contact.
-- Architecture: week1-e2e contacts row.
-- Interfaces: none.
-- Depends on: crm-3ce.
-- Consumed by: none.
-- Acceptance: sign in; filter assertions per status; CRUD through UI with DOM checks.
-- Verify: `cd accountable && npx playwright test e2e/contacts.spec.ts`
-
-### crm-684: accountable/e2e/navigation.spec.ts
-- Scope: five nav items visible; each switches the visible section; the active nav item is marked.
-- Architecture: week1-e2e navigation row.
-- Interfaces: none.
-- Depends on: crm-ce2.
-- Consumed by: none.
-- Acceptance: sign in; click each nav item; assert `#view-<name>` is active and the nav button carries the active class.
-- Verify: `cd accountable && npx playwright test e2e/navigation.spec.ts`
-
 ### crm-bjw: accountable/e2e/auth.spec.ts
-- Scope: sign-in view, failed login shows `invalid email or password`, successful login shows initials menu, sign out returns to sign-in view.
-- Architecture: week1-e2e auth row; POST `/api/auth/login`, `/api/auth/logout`, GET `/api/auth/me`.
-- Interfaces: none.
-- Depends on: crm-684.
-- Consumed by: all other specs (sign-in helper).
-- Acceptance: type email and password, submit, assert the menu; wrong password shows the error; logout returns 204 and sign-in view returns.
-- Verify: `cd accountable && npx playwright test e2e/auth.spec.ts`
+- Scope: sign-in view when unauthenticated; valid demo login reaches the app shell; wrong password shows `invalid email or password`; logout returns to sign-in.
+- Architecture: SPEC U1–U8; login, logout and `GET /api/auth/me`.
+- Acceptance: after logout, `GET /api/auth/me` returns 401.
 
 ### crm-edf: accountable/e2e/search.spec.ts
-- Scope: top-bar global search finds organizations, contacts and deals; debounce within 300ms.
-- Architecture: week1-e2e search row; GET `/api/search?q=`.
-- Interfaces: none.
-- Depends on: crm-bjw.
-- Consumed by: none.
-- Acceptance: sign in; type a query; results appear for each category; empty query shows no results.
-- Verify: `cd accountable && npx playwright test e2e/search.spec.ts`
+- Status: in progress. Its own three tests pass. The bead stays open until the phase verify is green.
+- Scope: top-bar search finds a seeded organization, contact and deal by substring; at most 10 results per category; debounce within 300ms.
+- Architecture: SPEC K1–K3, H1–H3; `GET /api/search?q=` with non-null arrays.
+- Acceptance: a seeded name appears under its category; an empty query shows no results; rapid keystrokes produce one request after the debounce.
+
+### crm-684: accountable/e2e/navigation.spec.ts
+- Status: cached and validated; do not modify.
+- Scope: five nav items visible; each switches its section; the active item is marked.
+- Acceptance: `#section-dashboard` is active on load; clicking each nav item activates its section.
+- Known failure: `#section-*`, `#nav-deals`, `#nav-organizations` and `#nav-pipeline` are not visible in the current markup. Resolve through week1-ui or a reviewed spec change.
+
+### crm-3ce: accountable/e2e/organizations.spec.ts
+- Scope: create via the form and see the row; edit and see the updated row; delete and see the empty state after the last delete.
+- Architecture: SPEC Organizations resource (create, update, delete).
+- Acceptance: each step is confirmed by a GET on the organization list.
+- Known failure: seed calls return 401; `#nav-organizations` times out.
+
+### crm-ce2: accountable/e2e/contacts.spec.ts
+- Scope: status filter (All, Lead, Qualified, Customer) shows the right subset; create, edit and delete a contact.
+- Architecture: SPEC Contacts resource, including the status filter.
+- Acceptance: a `lead` contact appears under Lead and not under Customer; deletion removes it from the contact list.
+
+### crm-yi8: accountable/e2e/deals.spec.ts
+- Scope: create through the form; 250000 cents renders as `$2,500.00`; a late open deal carries the highlight; an edit reflects in the table; delete.
+- Architecture: SPEC Deals resource; stage probabilities New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0.
+- Acceptance: a stage change stores the stage default probability.
+
+### crm-u4r: accountable/e2e/pipeline.spec.ts
+- Scope: six stage columns visible; a card appears in its stage column; a stage change on the board moves the card and is confirmed by the deal list.
+- Architecture: SPEC Pipeline board and Deals resource update.
+- Known failure: `#nav-pipeline` is not visible; deal seed calls return 401.
 
 ### crm-48q: accountable/e2e/activities.spec.ts
-- Scope: log an activity against a contact or deal, see it in the timeline, see a follow-up on the Dashboard, mark it done.
-- Architecture: week1-e2e activities row.
-- Interfaces: none.
-- Depends on: crm-edf, crm-vnm (dashboard follow-up assertion).
-- Consumed by: none.
-- Acceptance: sign in; log activity; timeline entry visible; follow-up appears on Dashboard; mark done updates the row. Remaining API-list, log-against-deal and follow-up tests already pass.
-- Verify: `cd accountable && npx playwright test e2e/activities.spec.ts`
+- Scope: log an activity against a contact or deal and see it in the timeline; a follow-up date appears on the Dashboard; mark it done.
+- Architecture: SPEC Activity record and its create and update operations.
+- Acceptance: the done flag is confirmed by a GET on the activity list.
+
+### crm-vnm: accountable/e2e/dashboard.spec.ts
+- Scope: pipeline value, open deal count, follow-ups and recent activity render; numbers change after a deal or activity is created.
+- Architecture: SPEC Dashboard; `GET /api/dashboard`.
+- Known failure: `#dashboard-summary` is missing from the markup.
 
 ## Future considerations
-- A shared sign-in fixture in a helper module could remove repeated login code, but this phase should keep each spec self-contained.
+- Shared login helper for the seed calls, if more specs need it. Owner: the first spec that adds one.
