@@ -25,7 +25,7 @@ Assertions:
 Requirement: Deals and Activities CRUD; a stage change sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) and ignores the supplied probability; an unchanged stage stores the supplied probability.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending
+Bead ID: crm-avf
 Phase: full-api
 Scenarios:
 - POST /api/deals with no stage yields stage New and probability 10 with status 201.
@@ -46,7 +46,7 @@ Assertions:
 Requirement: Five navigable sections; Organizations and Contacts tables with list, create, edit, delete; Deals table; Dashboard summary numbers derived from /api/deals; deal values rendered as USD from integer cents.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: crm-aw2 (index.html), crm-wj0 (app.js), crm-3km (style.css)
+Bead ID: pending (future phase; no open bead in bd list yet)
 Phase: core-ui
 Scenarios:
 - GET /api/organizations, GET /api/contacts?status=, and GET /api/deals return 200 JSON arrays that the SPA consumes.
