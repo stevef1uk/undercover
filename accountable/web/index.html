@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accountable CRM</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Accountable CRM</h1>
+    <nav id="main-nav" class="main-nav">
+      <button type="button" class="nav-item active" data-section="dashboard" id="nav-dashboard">Dashboard</button>
+      <button type="button" class="nav-item" data-section="organizations" id="nav-organizations">Organizations</button>
+      <button type="button" class="nav-item" data-section="contacts" id="nav-contacts">Contacts</button>
+      <button type="button" class="nav-item" data-section="deals" id="nav-deals">Deals</button>
+      <button type="button" class="nav-item" data-section="pipeline" id="nav-pipeline">Pipeline</button>
+    </nav>
+  </header>
+
+  <main id="app-main">
+    <!-- Dashboard -->
+    <section id="section-dashboard" class="app-section active" data-section="dashboard">
+      <h2>Dashboard</h2>
+      <div id="dashboard-summary" class="summary-grid">
+        <div class="summary-card">
+          <span class="summary-label">Organizations</span>
+          <span id="summary-organizations-count" class="summary-value">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Contacts</span>
+          <span id="summary-contacts-count" class="summary-value">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Open Deals</span>
+          <span id="summary-deals-open-count" class="summary-value">0</span>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Open Deal Value</span>
+          <span id="summary-deals-value" class="summary-value">0</span>
+        </div>
+      </div>
+      <div id="dashboard-followups" class="followups-block">
+        <h3>Follow-ups</h3>
+        <ul id="dashboard-followups-list" class="followups-list"></ul>
+        <p id="dashboard-followups-empty" class="empty-state">No follow-ups due.</p>
+      </div>
+    </section>
+
+    <!-- Organizations -->
+    <section id="section-organizations" class="app-section" data-section="organizations">
+      <h2>Organizations</h2>
+      <form id="organization-form" class="crud-form">
+        <input type="hidden" id="organization-id" name="id">
+        <label>Name <input type="text" id="organization-name" name="name" required></label>
+        <label>Industry <input type="text" id="organization-industry" name="industry"></label>
+        <label>Website <input type="text" id="organization-website" name="website"></label>
+        <button type="submit" id="organization-submit">Create Organization</button>
+        <button type="button" id="organization-cancel" class="hidden">Cancel</button>
+      </form>
+      <p id="organization-error" class="error-message" role="alert"></p>
+      <table id="organizations-table" class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Industry</th>
+            <th>Website</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="organizations-tbody"></tbody>
+      </table>
+      <p id="organizations-empty" class="empty-state">No organizations yet.</p>
+    </section>
+
+    <!-- Contacts -->
+    <section id="section-contacts" class="app-section" data-section="contacts">
+      <h2>Contacts</h2>
+      <form id="contact-form" class="crud-form">
+        <input type="hidden" id="contact-id" name="id">
+        <label>Name <input type="text" id="contact-name" name="name" required></label>
+        <label>Email <input type="email" id="contact-email" name="email"></label>
+        <label>Phone <input type="text" id="contact-phone" name="phone"></label>
+        <label>Organization
+          <select id="contact-organization-id" name="organization_id">
+            <option value="">None</option>
+          </select>
+        </label>
+        <label>Status
+          <select id="contact-status" name="status">
+            <option value="lead">Lead</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+        <button type="submit" id="contact-submit">Create Contact</button>
+        <button type="button" id="contact-cancel" class="hidden">Cancel</button>
+      </form>
+      <p id="contact-error" class="error-message" role="alert"></p>
+      <table id="contacts-table" class="data-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Organization</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="contacts-tbody"></tbody>
+      </table>
+      <p id="contacts-empty" class="empty-state">No contacts yet.</p>
+    </section>
+
+    <!-- Deals -->
+    <section id="section-deals" class="app-section" data-section="deals">
+      <h2>Deals</h2>
+      <form id="deal-form" class="crud-form">
+        <input type="hidden" id="deal-id" name="id">
+        <label>Title <input type="text" id="deal-title" name="title" required></label>
+        <label>Value <input type="number" id="deal-value" name="value" min="0" step="0.01"></label>
+        <label>Stage
+          <select id="deal-stage" name="stage">
+            <option value="prospecting">Prospecting</option>
+            <option value="qualification">Qualification</option>
+            <option value="proposal">Proposal</option>
+            <option value="negotiation">Negotiation</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+          </select>
+        </label>
+        <label>Contact
+          <select id="deal-contact-id" name="contact_id">
+            <option value="">None</option>
+          </select>
+        </label>
+        <label>Expected Close <input type="date" id="deal-expected-close" name="expected_close"></label>
+        <button type="submit" id="deal-submit">Create Deal</button>
+        <button type="button" id="deal-cancel" class="hidden">Cancel</button>
+      </form>
+      <p id="deal-error" class="error-message" role="alert"></p>
+      <table id="deals-table" class="data-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Value</th>
+            <th>Stage</th>
+            <th>Contact</th>
+            <th>Expected Close</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="deals-tbody"></tbody>
+      </table>
+      <p id="deals-empty" class="empty-state">No deals yet.</p>
+    </section>
+
+    <!-- Pipeline -->
+    <section id="section-pipeline" class="app-section" data-section="pipeline">
+      <h2>Pipeline</h2>
+      <div id="pipeline-board" class="pipeline-board">
+        <div class="pipeline-column" data-stage="prospecting">
+          <h3>Prospecting</h3>
+          <div class="pipeline-cards" id="pipeline-prospecting"></div>
+        </div>
+        <div class="pipeline-column" data-stage="qualification">
+          <h3>Qualification</h3>
+          <div class="pipeline-cards" id="pipeline-qualification"></div>
+        </div>
+        <div class="pipeline-column" data-stage="proposal">
+          <h3>Proposal</h3>
+          <div class="pipeline-cards" id="pipeline-proposal"></div>
+        </div>
+        <div class="pipeline-column" data-stage="negotiation">
+          <h3>Negotiation</h3>
+          <div class="pipeline-cards" id="pipeline-negotiation"></div>
+        </div>
+        <div class="pipeline-column" data-stage="won">
+          <h3>Won</h3>
+          <div class="pipeline-cards" id="pipeline-won"></div>
+        </div>
+        <div class="pipeline-column" data-stage="lost">
+          <h3>Lost</h3>
+          <div class="pipeline-cards" id="pipeline-lost"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
