@@ -50,8 +50,8 @@ Assertions:
 ### search-and-dashboard-api
 Requirement: Case-insensitive substring search capped at 10 per category with non-null arrays (K1–K3).
 Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: crm-w9y
+Test file: accountable/internal/api/search_test.go
+Bead ID: crm-x4u
 Phase: search-and-dashboard-api
 Scenarios:
 - Search query "acme" matches "Acme Corp" case-insensitively.
@@ -64,8 +64,8 @@ Assertions:
 ### search-and-dashboard-api
 Requirement: Enriched dashboard with expected revenue, won this month, stage totals, overdue and upcoming follow-ups (H1–H3).
 Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: crm-w9y
+Test file: accountable/internal/api/search_test.go
+Bead ID: crm-x4u
 Phase: search-and-dashboard-api
 Scenarios:
 - Expected revenue sums rounded value cents times probability, divided by 100, over open deals, excluding Won and Lost.
