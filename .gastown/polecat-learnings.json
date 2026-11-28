@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Test review lesson: Root cause: The core-ui phase verification failed because node --check accountable/web/app.js resulted in MODULE_NOT_...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T11:05:51Z"
-    },
-    {
-      "stack": "go",
       "rule": "Test review lesson: Root cause: Implementation defect in core-ui code, specifically a SyntaxError in accountable/web/app.js at line 172",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T17:24:39Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 defect: accountable/web/index.html referenced static assets with relative paths (style.css, app.js) but th...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T17:26:18Z"
     }
   ]
 }
