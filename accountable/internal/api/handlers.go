@@ -263,7 +263,7 @@ type crmActivityIn struct {
 }
 
 func listActivities(w http.ResponseWriter, r *http.Request) {
-	acts, err := store.ListActivities(r.Context())
+	acts, err := store.ListActivities(r.Context(), nil, nil)
 	if err != nil {
 		crmErr(w, err)
 		return

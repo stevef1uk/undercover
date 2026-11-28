@@ -419,13 +419,24 @@ func getActivity(ctx context.Context, d *sql.DB, id int64) (Activity, error) {
 	return a, err
 }
 
-// ListActivities returns all activities. It never returns nil.
-func ListActivities(ctx context.Context) ([]Activity, error) {
+// ListActivities returns activities, optionally filtered by contactID and/or dealID (nil = no filter).
+// Results are ordered newest first by happened_at. It never returns nil.
+func ListActivities(ctx context.Context, contactID, dealID *int64) ([]Activity, error) {
 	d, err := database()
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.QueryContext(ctx, `SELECT `+activitySelect+` FROM activities ORDER BY id`)
+	q := `SELECT ` + activitySelect + ` FROM activities WHERE 1=1`
+	var args []any
+	if contactID != nil {
+		q += ` AND contact_id = ?`
+		args = append(args, *contactID)
+	}
+	if dealID != nil {
+		q += ` AND deal_id = ?`
+		args = append(args, *dealID)
+	}
+	rows, err := d.QueryContext(ctx, q+` ORDER BY happened_at DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}

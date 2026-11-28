@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in handlers.go: internal/api/handlers.go:157:38: not enough arguments in call to store.ListContacts",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/api/handlers.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:17:30Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in schema.go: internal/store/store.go:362:50: undefined: amountCents",
       "source": "verify_fix",
       "bead_path": "accountable/internal/store/schema.go",
@@ -62,6 +54,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T09:58:52Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: Root cause: Implementation of store.ListActivities and corresponding HTTP handler listActivities ignores contract requirements...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T10:01:33Z"
     }
   ]
 }
