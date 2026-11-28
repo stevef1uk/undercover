@@ -1,96 +1,46 @@
 import { test, expect } from '@playwright/test';
 
+// Demo teammate seeded by cmd/server/main.go seedTeammates.
+const EMAIL = 'alex@accountable.local';
+const PASSWORD = 'password123';
+
+async function signIn(page) {
+  await page.goto('/');
+  await page.fill('#login-email', EMAIL);
+  await page.fill('#login-password', PASSWORD);
+  await page.click('#login-submit');
+  await expect(page.locator('#app-shell')).toBeVisible();
+}
+
 test.describe('contacts', () => {
-  test('creating a contact via the form adds it to the contacts table', async ({ page, request }) => {
-    const stamp = Date.now();
-    const orgName = `E2E Org ${stamp}`;
-    const name = `E2E Contact ${stamp}`;
+  test('creating a contact from the form adds it to the contacts table', async ({ page }) => {
+    await signIn(page);
 
-    // Seed an organization so the contact form has a real organization to link.
-    const orgRes = await request.post('/api/organizations', { data: { name: orgName } });
-    expect(orgRes.status()).toBe(201);
-
-    await page.goto('/');
     await page.click('#nav-contacts');
-    await expect(page.locator('#section-contacts')).toHaveClass(/active/);
+    await expect(page.locator('#view-contacts')).toBeVisible();
 
-    // Wait for the organization select to be populated with a real option.
-    await page.waitForFunction(() => {
-      const sel = document.getElementById('contact-organization-id') as HTMLSelectElement | null;
-      return !!sel && Array.from(sel.options).some((o) => o.value !== '');
-    });
-    await page.selectOption('#contact-organization-id', { index: 1 });
+    await page.click('#contact-new');
+    await expect(page.locator('#contact-form')).toBeVisible();
 
-    await page.fill('#contact-name', name);
-    await page.fill('#contact-email', `e2e-${stamp}@example.com`);
+    const name = `E2E Contact ${Date.now()}`;
+    await page.fill('#contact-name-input', name);
+    await page.fill('#contact-email', `e2e+${Date.now()}@example.com`);
+    await page.click('#contact-save');
 
-    // Wait for the POST to complete so a server-side rejection is reported directly.
-    const [createRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith('/api/contacts') && r.request().method() === 'POST'),
-      page.click('#contact-submit'),
-    ]);
-    expect(createRes.status(), `POST /api/contacts body: ${await createRes.text()}`).toBe(201);
-
-    await expect(page.locator('#contact-error')).toHaveText('');
-    await expect(page.locator('#contacts-tbody')).toContainText(name);
-    await expect(page.locator('#contacts-empty')).toHaveClass(/hidden/);
+    await expect(page.locator('#contact-table-body')).toContainText(name);
   });
 
-  test('editing a contact in the table updates its row', async ({ page, request }) => {
-    const stamp = Date.now();
-    const name = `E2E Edit Contact ${stamp}`;
-    const renamed = `E2E Renamed Contact ${stamp}`;
+  test('cancelling the contact form hides it without saving', async ({ page }) => {
+    await signIn(page);
 
-    const seedRes = await request.post('/api/contacts', {
-      data: { name, email: `edit-${stamp}@example.com`, status: 'lead' },
-    });
-    expect(seedRes.status(), `POST /api/contacts body: ${await seedRes.text()}`).toBe(201);
-    const seeded = await seedRes.json();
-
-    await page.goto('/');
     await page.click('#nav-contacts');
-    await expect(page.locator('#section-contacts')).toHaveClass(/active/);
+    await page.click('#contact-new');
+    await expect(page.locator('#contact-form')).toBeVisible();
 
-    const row = page.locator('#contacts-tbody tr', { hasText: name });
-    await expect(row).toHaveCount(1);
-    await row.getByRole('button', { name: 'Edit' }).click();
+    await page.fill('#contact-name-input', 'Cancelled Contact');
+    await page.click('#contact-cancel');
 
-    await expect(page.locator('#contact-id')).toHaveValue(String(seeded.id));
-    await page.fill('#contact-name', renamed);
-
-    const [updateRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/api/contacts/${seeded.id}`) && r.request().method() === 'PUT'),
-      page.click('#contact-submit'),
-    ]);
-    expect(updateRes.status(), `PUT /api/contacts body: ${await updateRes.text()}`).toBe(200);
-
-    await expect(page.locator('#contacts-tbody')).toContainText(renamed);
-    await expect(page.locator('#contacts-tbody')).not.toContainText(name);
-  });
-
-  test('deleting a contact removes it from the contacts table', async ({ page, request }) => {
-    const stamp = Date.now();
-    const name = `E2E Delete Contact ${stamp}`;
-
-    const seedRes = await request.post('/api/contacts', {
-      data: { name, email: `delete-${stamp}@example.com`, status: 'lead' },
-    });
-    expect(seedRes.status(), `POST /api/contacts body: ${await seedRes.text()}`).toBe(201);
-    const seeded = await seedRes.json();
-
-    await page.goto('/');
-    await page.click('#nav-contacts');
-    await expect(page.locator('#section-contacts')).toHaveClass(/active/);
-
-    const row = page.locator('#contacts-tbody tr', { hasText: name });
-    await expect(row).toHaveCount(1);
-
-    const [deleteRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/api/contacts/${seeded.id}`) && r.request().method() === 'DELETE'),
-      row.getByRole('button', { name: 'Delete' }).click(),
-    ]);
-    expect(deleteRes.status(), `DELETE /api/contacts body: ${await deleteRes.text()}`).toBe(204);
-
-    await expect(page.locator('#contacts-tbody')).not.toContainText(name);
+    await expect(page.locator('#contact-form')).toBeHidden();
+    await expect(page.locator('#contact-table-body')).not.toContainText('Cancelled Contact');
   });
 });

@@ -75,9 +75,11 @@
   // ---------- Views & auth shell ----------
 
   function setView(name) {
-    show($('view-dashboard'), name === 'dashboard');
-    show($('view-pipeline'), name === 'pipeline');
-    ['dashboard', 'pipeline'].forEach(function (v) {
+    var views = ['dashboard', 'organizations', 'contacts', 'deals', 'pipeline'];
+    views.forEach(function (v) {
+      show($('view-' + v), name === v);
+    });
+    views.forEach(function (v) {
       var el = $('nav-' + v);
       if (el) el.classList.toggle('active', v === name);
     });
@@ -360,11 +362,53 @@
     else dialog.setAttribute('open', '');
   }
 
+  function openContactForm() {
+    var form = $('contact-form');
+    if (!form) return;
+    if ($('contact-id')) $('contact-id').value = '';
+    if ($('contact-name-input')) $('contact-name-input').value = '';
+    if ($('contact-email')) $('contact-email').value = '';
+    show(form, true);
+  }
+
+  function closeContactForm() {
+    show($('contact-form'), false);
+  }
+
+  function loadContacts() {
+    return request('GET', '/api/contacts').then(function (rows) {
+      var body = $('contact-table-body');
+      if (!body) return;
+      var list = Array.isArray(rows) ? rows : [];
+      body.innerHTML = list.map(function (c) {
+        return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.email) + '</td></tr>';
+      }).join('');
+    }).catch(function () { /* leave table as-is on load failure */ });
+  }
+
+  function saveContact(e) {
+    if (e) e.preventDefault();
+    var name = $('contact-name-input') ? $('contact-name-input').value.trim() : '';
+    var email = $('contact-email') ? $('contact-email').value.trim() : '';
+    if (!name) return;
+    request('POST', '/api/contacts', { name: name, email: email }).then(function () {
+      closeContactForm();
+      return loadContacts();
+    }).catch(function () { /* keep form open on error */ });
+  }
+
   function init() {
     bind('login-form', 'submit', submitLogin);
+    bind('contact-new', 'click', openContactForm);
+    bind('contact-cancel', 'click', closeContactForm);
+    bind('contact-form', 'submit', saveContact);
+    bind('nav-contacts', 'click', function () { setView('contacts'); loadContacts(); });
     bind('signout-button', 'click', signOut);
     bind('theme-toggle', 'click', toggleTheme);
     bind('nav-dashboard', 'click', function () { setView('dashboard'); });
+    bind('nav-organizations', 'click', function () { setView('organizations'); });
+    bind('nav-contacts', 'click', function () { setView('contacts'); });
+    bind('nav-deals', 'click', function () { setView('deals'); });
     bind('nav-pipeline', 'click', function () { setView('pipeline'); });
     bind('global-search', 'input', onSearchInput);
     bind('global-search', 'keydown', function (e) {
