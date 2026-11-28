@@ -116,8 +116,7 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "foundation",
-    "rewound_from_phase_id": "full-api",
+    "active_phase_id": "full-api",
     "completed_phase_ids": [
       "foundation"
     ],
