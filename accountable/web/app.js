@@ -192,6 +192,8 @@
     var wonEl = $('dash-won-month');
     if (wonEl) wonEl.textContent = money(wonMonth);
 
+    renderFollowups();
+
     var list = $('dash-stage-totals');
     if (list) {
       list.innerHTML = Object.keys(totals).map(function (s) {
@@ -199,6 +201,36 @@
           '<span class="stage-amount">' + money(totals[s]) + '</span></li>';
       }).join('');
     }
+  }
+
+  // Follow-ups: open activities with a follow_up date. Overdue = before today,
+  // upcoming = today or later. Populates #dash-overdue and #dash-upcoming.
+  function renderFollowups() {
+    var overdueEl = $('dash-overdue');
+    var upcomingEl = $('dash-upcoming');
+    if (!overdueEl && !upcomingEl) return;
+    request('GET', '/api/activities').then(function (acts) {
+      var today = new Date().toISOString().slice(0, 10);
+      var overdue = [];
+      var upcoming = [];
+      (Array.isArray(acts) ? acts : []).forEach(function (a) {
+        var due = a.follow_up || a.followUp || '';
+        if (!due || a.done) return;
+        var day = String(due).slice(0, 10);
+        if (day < today) overdue.push(a);
+        else upcoming.push(a);
+      });
+      function row(a) {
+        var due = String(a.follow_up || a.followUp || '').slice(0, 10);
+        return '<li>' + esc(a.description || a.type || 'Activity') +
+          ' <span class="due-date">' + esc(due) + '</span></li>';
+      }
+      if (overdueEl) overdueEl.innerHTML = overdue.map(row).join('');
+      if (upcomingEl) upcomingEl.innerHTML = upcoming.map(row).join('');
+    }).catch(function () {
+      if (overdueEl) overdueEl.innerHTML = '';
+      if (upcomingEl) upcomingEl.innerHTML = '';
+    });
   }
 
   // ---------- Pipeline (6 columns, drag and drop) ----------
