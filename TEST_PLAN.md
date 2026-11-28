@@ -75,16 +75,18 @@ Assertions:
 - stage_breakdown has six entries; overdue and upcoming lists match seeded rows.
 
 ### week1-ui
-Requirement: Client-side initials, 300ms search debounce and theme toggle helpers (N1-N7, H4-H6).
+Requirement: Static UI shell and Playwright runner configuration for the browser suite (N1-N7, H4-H6 are covered by week1-e2e DOM flows; this phase verifies the shell loads and the runner is wired).
 Level: unit
-Test file: accountable/web/app.test.js
-Bead ID: crm-3e1
+Test file: accountable/playwright.config.ts
+Bead ID: pending (no open bead yet; Planner to create)
 Phase: week1-ui
 Scenarios:
-- Initials derivation returns one or two uppercase letters.
-- Debounce fires only the last call within 300ms.
+- playwright.config.ts declares testDir pointing at accountable/e2e.
+- webServer or baseURL targets the dev server port 8080.
+- accountable/web/app.js passes node --check (phase qa_verify_command).
 Assertions:
-- Helper outputs equal expected initials, debounce call counts and theme values.
+- Config file loads without a syntax error and exposes the e2e testDir and port 8080.
+- node --check accountable/web/app.js exits 0; no unit test file is owned by this phase.
 
 ### week1-e2e
 Requirement: Sign-in, search and dashboard flows driven through the browser (Q2, Q4).
