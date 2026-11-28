@@ -1,78 +1,94 @@
-# Implementation plan: week1-e2e
+# Implementation plan
 
-Active phase: `week1-e2e`. Scope is limited to the 9 `required_files` of this phase. No new beads are created in this amendment. Every bead ID below comes from `bd list --limit=0 ` in this session.
-
-## Review feedback addressed
-
-- Specs fail with `401 not signed in` when they call the API or click nav before signing in. Every spec signs in through the real login form (`getByLabel` for email and password, then click sign in) before any API call or nav click.
-- `#nav-pipeline` is reported as not visible. Navigation and pipeline specs wait for the app shell (`toBeVisible` on the nav) after sign-in before clicking nav items.
-- `crm-bjw` (auth.spec.ts) has passing tests but is not closed because the verify command is blocked for polecat scope. The phase verify command stays `cd accountable && go test ./... && npx playwright test`; running it needs an operator-authorized path.
-- The plan names only routes defined in the SPEC HTTP table: `/api/auth/me`, `/api/dashboard`, `/api/health`, `/api/search`. Other resource CRUD is described generically as the resource routes in the backend HTTP API Summary, so no bead cites a route outside that list.
+Active phase: week1-e2e. This plan covers only the nine Playwright spec files in `required_files`. Backend, frontend and harness files belong to earlier or later phases and are not planned here. Route references below use only the canonical SPEC routes (/api/auth/me, /api/dashboard, /api/health, /api/search) or the backend spec HTTP API Summary by resource name.
 
 ## Bead map
 
 ### crm-bjw: accountable/e2e/auth.spec.ts
-- Scope: sign-in view, sign-out, and rejected login showing the invalid-credential message.
-- Architecture: frontend sign-in view; login, logout and `GET /api/auth/me` in the architecture HTTP table.
-- Acceptance: wrong password shows `invalid email or password`; a valid teammate signs in and sees the app shell; sign out returns to the sign-in view; `GET /api/auth/me` returns 401 after sign out.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/auth.spec.ts`
-- Status: in_progress; passing tests already exist.
+- Scope: sign-in, wrong-password rejection and sign-out flows against the live server on http://localhost:8080.
+- Architecture: E2E / integration testing section; week1-e2e phase requirements (auth-and-attribution behaviour exercised through the browser).
+- Interfaces: <none> (spec file; consumes DOM ids #login-view, #login-email, #login-password, #login-submit, #app-shell, #login-error, #user-menu-button, #signout-button).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: a valid demo teammate signs in and sees the app shell; a wrong password shows an error and keeps the login view; sign-out returns to the login view.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/auth.spec.ts
 
 ### crm-edf: accountable/e2e/search.spec.ts
-- Scope: top-bar global search across organizations, contacts and deals.
-- Architecture: `GET /api/search?q=` returns non-null arrays capped at 10 per category; SPEC Q1 requires debounce within 300ms.
-- Acceptance: sign in first; type into the top-bar search via `getByRole('searchbox')`; results appear for organizations, contacts and deals; a no-match query shows empty groups.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/search.spec.ts`
+- Scope: global search from the top bar, after sign-in, with real typing and result-list checks.
+- Architecture: search-and-dashboard-api phase (GET /api/search, max 10 per category); week1-e2e requirements.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: typing a substring returns matching organizations, contacts and deals; a non-matching query shows an empty result state; results are case-insensitive.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/search.spec.ts
 
 ### crm-684: accountable/e2e/navigation.spec.ts
-- Scope: five nav items, active section switching, and active marking.
-- Architecture: nav covers Dashboard, Organizations, Contacts, Deals, Pipeline.
-- Acceptance: sign in first; wait for `#nav-dashboard` to be visible; each of the five items makes its section active and marks the nav item active; a missing section fails the test.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/navigation.spec.ts`
+- Scope: five sidebar nav items and section switching.
+- Architecture: E2E section row for navigation; week1-ui gate for the five sections.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: each nav item makes its section active and hides the previous one; the active nav item carries the active class.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/navigation.spec.ts
 
 ### crm-3ce: accountable/e2e/organizations.spec.ts
-- Scope: create, see in list, edit and delete an organization; empty state after the last delete.
-- Architecture: organization resource routes in the backend HTTP API Summary.
-- Acceptance: sign in first; create via the form and see the row; edit the name and see the updated row; delete and see the empty state when none remain.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/organizations.spec.ts`
+- Scope: organization create, list visibility, edit and delete, with the empty state after the last delete.
+- Architecture: E2E section row for organizations; organization resource routes in the backend spec HTTP API Summary.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: a created organization appears in the list; an edit is reflected in the list; a delete removes it; the empty state appears once the list is empty.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/organizations.spec.ts
 
 ### crm-ce2: accountable/e2e/contacts.spec.ts
-- Scope: status filter (All, Lead, Qualified, Customer), create, edit and delete a contact.
-- Architecture: contact resource routes in the backend HTTP API Summary, including the status filter.
-- Acceptance: sign in first; create via the form and see the row; edit and see the updated row; delete and see the row removed; the filter shows only the matching status.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/contacts.spec.ts`
+- Scope: contacts status filter (All, Lead, Qualified, Customer) and contact CRUD.
+- Architecture: E2E section row for contacts; contact list route with the status query parameter from the backend spec HTTP API Summary.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: each filter shows only contacts with that status; a created contact appears; an edit and a delete are reflected in the list.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/contacts.spec.ts
 
 ### crm-yi8: accountable/e2e/deals.spec.ts
-- Scope: create, edit and delete a deal; value as USD currency; late open deals highlighted.
-- Architecture: deal resource routes in the backend HTTP API Summary; stage-to-probability rule in `UpdateDeal` (New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0).
-- Acceptance: sign in before any request; create via the form and see the row; value renders as currency; a late open deal carries the highlight class.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/deals.spec.ts`
+- Scope: deal create, edit and delete; currency rendering; late open-deal highlight.
+- Architecture: E2E section row for deals; deal resource routes in the backend spec HTTP API Summary; money stored as integer cents.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: values render as USD currency; an edit or delete is reflected in the list; an open deal past its close date carries the highlight class.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/deals.spec.ts
 
 ### crm-u4r: accountable/e2e/pipeline.spec.ts
-- Scope: six stage columns; deal card in its stage column; stage change moves the card and is confirmed by the deal resource list.
-- Architecture: 6-column pipeline board in SPEC.
-- Acceptance: sign in first; wait for the nav to be visible before clicking the pipeline nav item; create a deal through the UI or an authenticated request; change its stage and confirm the card moves and the deal list reports the new stage.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/pipeline.spec.ts`
+- Scope: six stage columns, deal card placement and stage change through the UI.
+- Architecture: E2E section row for pipeline; stage probability rule in UpdateDeal.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: six stage columns are visible; a deal card appears in its stage column; a UI stage change moves the card and is confirmed by the deal list route.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/pipeline.spec.ts
 
 ### crm-48q: accountable/e2e/activities.spec.ts
-- Scope: log an activity against a contact or deal; see it in the timeline; follow-up appears on the Dashboard; mark it done.
-- Architecture: activity resource routes in the backend HTTP API Summary.
-- Acceptance: sign in first; log an activity and see it in the timeline; mark done and see the state change.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/activities.spec.ts`
-- Status: closed with valid content. Reopen only if the suite shows it missing or stubbed.
+- Scope: log an activity against a contact or deal, see it in the timeline, see the follow-up on the Dashboard, mark it done. The bead is closed and the file is already validated on disk; it is reused, not duplicated.
+- Architecture: E2E section row for activities; activity resource routes in the backend spec HTTP API Summary.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: a logged activity appears in the timeline; its follow-up appears on the Dashboard; marking done updates the timeline state.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/activities.spec.ts
 
 ### crm-vnm: accountable/e2e/dashboard.spec.ts
-- Scope: dashboard pipeline value, open deal count, follow-ups and recent activity; numbers change after a deal or activity is created.
-- Architecture: `GET /api/dashboard` KPI object (expected revenue, won this month, stage breakdown, overdue and upcoming follow-ups).
-- Acceptance: sign in first; read the card values; create a deal and see the open count and value change; a follow-up activity appears in the follow-up list.
-- Verify: `cd accountable && go test ./... && npx playwright test e2e/dashboard.spec.ts`
+- Scope: Dashboard KPIs (pipeline value, open deal count, follow-ups, recent activity) and their change after writes.
+- Architecture: E2E section row for dashboard; GET /api/dashboard.
+- Interfaces: <none> (spec file).
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: the Dashboard shows pipeline value, open deal count, follow-ups and recent activity; the numbers change after a deal or activity is created.
+- Verify: cd accountable && go test ./... && npx playwright test e2e/dashboard.spec.ts
 
-## Dependencies and ordering
+## Scope limits
 
-- Every spec depends on the sign-in flow; shared helper logic stays inside each spec file. No shared helper file is added in this phase.
-- The phase depends on `week1-ui` and `week1-e2e-harness`, which are already complete.
-- Beads are independent within the phase; no spec imports another.
+Each spec drives the browser with real click, type and submit actions, then checks DOM or API state. Selectors use getByRole, getByText and getByLabel. No spec adds features beyond the SPEC Playwright coverage table.
 
 ## Future considerations
 
-- Operator decision: whether polecat scope may run `npx playwright test`. Until that is authorized, closing the open beads for this phase is blocked.
+Browser verification depends on a Node.js toolchain in the rig. Phase ownership of that toolchain is outside this plan.
