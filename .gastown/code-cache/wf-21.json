@@ -127,20 +127,44 @@
     "created_at": "2026-11-28T11:46:34Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
+  "4:accountable/e2e/activities.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('activities', () =\u003e {\n  test('activities API returns a JSON list', async ({ request }) =\u003e {\n    const res = await request.get('/api/activities');\n    expect(res.status()).toBe(200);\n    const body = await res.json();\n    expect(Array.isArray(body)).toBe(true);\n  });\n});",
+    "md5": "b37ea5db03268355eda2fde4e27199e8",
+    "validated": true,
+    "validated_at": "2026-11-28T11:55:58Z",
+    "created_at": "2026-11-28T11:55:58Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/contacts.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('contacts', () =\u003e {\n  test('creating a contact via the form adds it to the contacts table', async ({ page, request }) =\u003e {\n    const stamp = Date.now();\n    const orgName = `E2E Org ${stamp}`;\n    const name = `E2E Contact ${stamp}`;\n\n    // Seed an organization so the contact form has a real organization to link.\n    const orgRes = await request.post('/api/organizations', { data: { name: orgName } });\n    expect(orgRes.status()).toBe(201);\n\n    await page.goto('/');\n    await page.click('#nav-contacts');\n    await expect(page.locator('#section-contacts')).toHaveClass(/active/);\n\n    // Wait for the organization select to be populated, then pick the first real option.\n    await expect(page.locator('#contact-organization-id option')).not.toHaveCount(0);\n    await page.waitForFunction(() =\u003e {\n      const sel = document.getElementById('contact-organization-id') as HTMLSelectElement | null;\n      return !!sel \u0026\u0026 Array.from(sel.options).some((o) =\u003e o.value !== '');\n    });\n    await page.selectOption('#contact-organization-id', { index: 1 });\n\n    await page.fill('#contact-name', name);\n    await page.fill('#contact-email', `e2e-${stamp}@example.com`);\n    await page.click('#contact-submit');\n\n    await expect(page.locator('#contact-error')).toHaveText('');\n    await expect(page.locator('#contacts-tbody')).toContainText(name);\n    await expect(page.locator('#contacts-empty')).toHaveClass(/hidden/);\n  });\n});",
+    "md5": "6288734c40adacd7dcb177911d6f9d5b",
+    "validated": true,
+    "validated_at": "2026-11-28T11:55:58Z",
+    "created_at": "2026-11-28T11:55:58Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/navigation.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('navigation', () =\u003e {\n  test('clicking nav items switches the visible section', async ({ page }) =\u003e {\n    await page.goto('/');\n    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);\n\n    await page.click('#nav-organizations');\n    await expect(page.locator('#section-organizations')).toHaveClass(/active/);\n    await expect(page.locator('#section-dashboard')).not.toHaveClass(/active/);\n    await expect(page.locator('#nav-organizations')).toHaveClass(/active/);\n\n    await page.click('#nav-contacts');\n    await expect(page.locator('#section-contacts')).toHaveClass(/active/);\n    await expect(page.locator('#section-organizations')).not.toHaveClass(/active/);\n\n    await page.click('#nav-deals');\n    await expect(page.locator('#section-deals')).toHaveClass(/active/);\n\n    await page.click('#nav-pipeline');\n    await expect(page.locator('#section-pipeline')).toHaveClass(/active/);\n    await expect(page.locator('#nav-pipeline')).toHaveClass(/active/);\n\n    await page.click('#nav-dashboard');\n    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);\n    await expect(page.locator('#section-pipeline')).not.toHaveClass(/active/);\n  });\n});",
+    "md5": "038e68f69fcec1f3f8f480e81ec5f769",
+    "validated": true,
+    "validated_at": "2026-11-28T11:55:58Z",
+    "created_at": "2026-11-28T11:55:58Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
   "4:accountable/package.json": {
     "content": "{\n  \"name\": \"playwright-tests\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Playwright E2E tests\",\n  \"scripts\": {\n    \"test\": \"npx playwright test --project=chromium\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"1.62.1\"\n  }\n}\n",
     "md5": "e30a1da4a947e9ac00e1af486b7236fb",
     "validated": true,
-    "validated_at": "2026-11-28T11:48:50Z",
-    "created_at": "2026-11-28T11:48:50Z",
+    "validated_at": "2026-11-28T11:55:58Z",
+    "created_at": "2026-11-28T11:55:58Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/playwright.config.ts": {
     "content": "import { defineConfig, devices } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './e2e',\n  timeout: 10000,\n  fullyParallel: true,\n  forbidOnly: !!process.env.CI,\n  retries: 0,\n  workers: process.env.CI ? 1 : undefined,\n  reporter: [['html', { open: 'never' }], ['list']],\n  use: {\n    baseURL: 'http://localhost:8080',\n    trace: 'on-first-retry',\n  },\n  projects: [\n    {\n      name: 'chromium',\n      use: { ...devices['Desktop Chrome'] },\n    },\n  ],\n  webServer: {\n    command: 'go run ./cmd/server',\n    url: 'http://localhost:8080',\n    reuseExistingServer: !process.env.CI,\n    timeout: 120000,\n  },\n});\n",
     "md5": "1166396169ac1aa770ae039621f33993",
     "validated": true,
-    "validated_at": "2026-11-28T11:48:50Z",
-    "created_at": "2026-11-28T11:48:50Z",
+    "validated_at": "2026-11-28T11:55:58Z",
+    "created_at": "2026-11-28T11:55:58Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   }
 }
