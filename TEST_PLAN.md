@@ -76,19 +76,19 @@ Assertions:
 - Half-up rounding is applied on the whole-number example.
 
 ### week1-ui
-Requirement: Sign-in view, initials menu with theme toggle and Sign out, top-bar search with 300ms debounce, attribution display, and enriched dashboard and pipeline (N1–N7, T1–T6, P1–P6, H4–H6).
-Level: ui
-Test file: accountable/e2e/navigation.spec.ts
-Bead ID: pending (no open bead owns accountable/e2e/navigation.spec.ts; it is delivered by week1-e2e)
+Requirement: Sign-in view, initials menu with theme toggle and Sign out, top-bar search with 300ms debounce, attribution display, and enriched dashboard and pipeline (N1–N7, T1–T6, P1–P6, H4–H6); client-side logic for initials derivation, search debounce timing, and theme toggling lives in app.js.
+Level: unit
+Test file: accountable/web/app.test.js
+Bead ID: crm-3e1
 Phase: week1-ui
 Scenarios:
-- Submitting valid credentials in the sign-in form reveals the app shell and the initials menu.
-- Typing in the top-bar search shows matching results only after the 300ms debounce.
-- Clicking the theme toggle changes the theme attribute on the root element.
-- Clicking Sign out returns to the sign-in view.
+- Initials derivation returns one or two uppercase letters (AR for Alex Rivera, A for a single word, first email letter when name is empty).
+- The search debounce helper delays the query by 300ms and fires only the last call within the window.
+- The theme toggle helper flips between light and dark values.
+- app.js passes the node --check syntax gate (phase verify command).
 Assertions:
-- After submit, the sign-in form is absent from the DOM and the nav is visible.
-- No uncaught console or page errors occur during these flows (Q2).
+- Pure helper outputs equal the expected initials, debounce call counts, and theme values.
+- Syntax check exits 0 for accountable/web/app.js.
 
 ### week1-e2e
 Requirement: Playwright suite drives the live server on port 8080 through sign-in and every Week 1 flow with real click and type actions and DOM or API checks (Q1–Q4).
@@ -103,6 +103,21 @@ Scenarios:
 Assertions:
 - Visible error text matches the 401 error body.
 - Session cookie is set after login and removed after sign out.
+
+### week1-e2e
+Requirement: Sign-in view, initials menu with theme toggle and Sign out, and top-bar search debounce exercised through the browser (N1–N7, U1–U8, K4–K6).
+Level: ui
+Test file: accountable/e2e/navigation.spec.ts
+Bead ID: pending
+Phase: week1-e2e
+Scenarios:
+- Submitting valid credentials in the sign-in form reveals the app shell and the initials menu.
+- Typing in the top-bar search shows matching results only after the 300ms debounce.
+- Clicking the theme toggle changes the theme attribute on the root element.
+- Clicking Sign out returns to the sign-in view.
+Assertions:
+- After submit, the sign-in form is absent from the DOM and the nav is visible.
+- No uncaught console or page errors occur during these flows (Q2).
 
 ### week1-e2e
 Requirement: Search, navigation, section CRUD, and dashboard change flows (N1–N7, K4–K6, T1–T6, P1–P6).
