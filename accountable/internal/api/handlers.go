@@ -29,6 +29,239 @@ func RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/organizations/{id}", deleteOrganization)
 
 	mux.HandleFunc("GET /api/contacts", listContacts)
+	mux.HandleFunc("POST /api/contacts", createContact)
+	mux.HandleFunc("PUT /api/contacts/{id}", updateContact)
+	mux.HandleFunc("DELETE /api/contacts/{id}", deleteContact)
+
+	mux.HandleFunc("GET /api/deals", listDeals)
+	mux.HandleFunc("POST /api/deals", createDeal)
+	mux.HandleFunc("PUT /api/deals/{id}", updateDeal)
+	mux.HandleFunc("DELETE /api/deals/{id}", deleteDeal)
+
+	mux.HandleFunc("GET /api/activities", listActivities)
+	mux.HandleFunc("POST /api/activities", createActivity)
+	mux.HandleFunc("PUT /api/activities/{id}", updateActivity)
+	mux.HandleFunc("DELETE /api/activities/{id}", deleteActivity)
+}
+
+// crmJSON writes v as JSON with the given status code.
+func crmJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// crmErr maps store errors to HTTP status codes and writes a JSON error body.
+func crmErr(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, store.ErrInvalid):
+		status = http.StatusBadRequest
+	}
+	crmJSON(w, status, errorBody{Error: err.Error()})
+}
+
+// crmID parses the {id} path value.
+func crmID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%w: invalid id", store.ErrInvalid)
+	}
+	return id, nil
+}
+
+// crmDecode decodes a JSON request body into v.
+func crmDecode(r *http.Request, v any) error {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		return fmt.Errorf("%w: invalid JSON body", store.ErrInvalid)
+	}
+	return nil
+}
+
+type crmContactIn struct {
+	Name           string `json:"name"`
+	Email          string `json:"email"`
+	Phone          string `json:"phone"`
+	JobTitle       string `json:"job_title"`
+	OrganizationID *int64 `json:"organization_id"`
+	Status         string `json:"status"`
+}
+
+func createContact(w http.ResponseWriter, r *http.Request) {
+	var in crmContactIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	c, err := store.CreateContact(r.Context(), in.Name, in.Email, in.Phone, in.JobTitle, in.OrganizationID, in.Status)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusCreated, c)
+}
+
+func updateContact(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	var in crmContactIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	c, err := store.UpdateContact(r.Context(), id, in.Name, in.Email, in.Phone, in.JobTitle, in.OrganizationID, in.Status)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusOK, c)
+}
+
+func deleteContact(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	if err := store.DeleteContact(r.Context(), id); err != nil {
+		crmErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type crmDealIn struct {
+	Name        string `json:"name"`
+	OrgID       *int64 `json:"organization_id"`
+	ContactID   *int64 `json:"contact_id"`
+	Stage       string `json:"stage"`
+	AmountCents int64  `json:"amount_cents"`
+	CloseDate   string `json:"close_date"`
+}
+
+func listDeals(w http.ResponseWriter, r *http.Request) {
+	deals, err := store.ListDeals(r.Context())
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusOK, deals)
+}
+
+func createDeal(w http.ResponseWriter, r *http.Request) {
+	var in crmDealIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	d, err := store.CreateDeal(r.Context(), in.Name, in.OrgID, in.ContactID, in.Stage, in.AmountCents, in.CloseDate)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusCreated, d)
+}
+
+func updateDeal(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	var in crmDealIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.AmountCents, in.CloseDate)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusOK, d)
+}
+
+func deleteDeal(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	if err := store.DeleteDeal(r.Context(), id); err != nil {
+		crmErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type crmActivityIn struct {
+	Type           string `json:"type"`
+	Subject        string `json:"subject"`
+	Notes          string `json:"notes"`
+	DueDate        string `json:"due_date"`
+	ContactID      *int64 `json:"contact_id"`
+	DealID         *int64 `json:"deal_id"`
+	OrganizationID *int64 `json:"organization_id"`
+}
+
+func listActivities(w http.ResponseWriter, r *http.Request) {
+	acts, err := store.ListActivities(r.Context())
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusOK, acts)
+}
+
+func createActivity(w http.ResponseWriter, r *http.Request) {
+	var in crmActivityIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	a, err := store.CreateActivity(r.Context(), in.Type, in.Subject, in.Notes, in.DueDate, in.ContactID, in.DealID, in.OrganizationID)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusCreated, a)
+}
+
+func updateActivity(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	var in crmActivityIn
+	if err := crmDecode(r, &in); err != nil {
+		crmErr(w, err)
+		return
+	}
+	a, err := store.UpdateActivity(r.Context(), id, in.Type, in.Subject, in.Notes, in.DueDate, in.ContactID, in.DealID, in.OrganizationID)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	crmJSON(w, http.StatusOK, a)
+}
+
+func deleteActivity(w http.ResponseWriter, r *http.Request) {
+	id, err := crmID(r)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	if err := store.DeleteActivity(r.Context(), id); err != nil {
+		crmErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type errorBody struct {
