@@ -16,6 +16,9 @@ Scenarios:
 - Contact with invalid status is rejected; lead, qualified, customer are accepted
 - ListContacts with empty status returns all contacts
 - Delete then list omits the record
+- DeleteOrganization removes the record; deleting an unknown id returns a not-found error
+- DeleteContact removes the record; deleting an unknown id returns a not-found error
+- Organization name of exactly 200 runes is accepted; 201 runes is rejected
 Assertions:
 - Returned errors carry a non-empty message naming the field
 - Created record fields match inputs; ID is non-zero
@@ -23,15 +26,22 @@ Assertions:
 Requirement: Organizations and Contacts HTTP routes return 201, 200, 204, 400 or 404 with error JSON bodies per the SPEC HTTP table.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (foundation-phase handler bead that implements accountable/internal/api/handlers.go and its shared test file; no separate bead ID is recorded in plan.md, so resolve via bd list --limit=0 before the rework is closed)
+Bead ID: closed (foundation-phase handler bead for accountable/internal/api/handlers.go; the ID is not shown in the bd list output and is not recorded in plan.md, so the Planner must record it before acceptance)
 Phase: foundation
 Scenarios:
 - Organizations and Contacts CRUD via httptest on a temporary SQLite DB initialised by InitSchema
 - POST with invalid body returns 400; PUT and DELETE on unknown id return 404
 - DELETE success returns 204 with no body
+- POST /api/organizations with empty name returns 400 with an error key
+- POST /api/contacts with invalid status returns 400 with an error key
+- PUT /api/organizations/{id} on unknown id returns 404
+- PUT /api/contacts/{id} on unknown id returns 404
+- DELETE /api/organizations/{id} and /api/contacts/{id} on unknown id return 404
+- GET /api/contacts?status=lead returns only lead contacts
 Assertions:
 - Status codes match the SPEC HTTP table exactly
 - Error responses decode as an object with an error key
+- DELETE 204 response has an empty body
 
 Requirement: Static serving returns 200 for the root page and for files under web, 404 for missing files, and rejects paths containing two dots.
 Level: integration
@@ -53,6 +63,7 @@ Bead ID: crm-jii (closed; implements accountable/internal/store/store.go, the un
 Phase: full-api
 Scenarios:
 - CreateDeal defaults stage to New with probability 10
+- UpdateDeal to each stage sets the stage default: Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0, New 10
 - UpdateDeal with changed stage overrides probability with the stage default
 - UpdateDeal with unchanged stage stores the supplied probability
 - Negative deal value, probability outside 0-100, invalid stage are rejected
