@@ -18,3 +18,13 @@
 - **Outcome:** success
 - **Agent:** crm/analyst
 - **Summary:** SPEC.md audit identified 1 inconsistency: 1) Terms define Initials as "Two-letter uppercase initials" (e.g. AR), but U8 in docs/specs/backend.md says a single-word name uses only its first letter and an empty name falls back to the first letter of the email, so those cases produce one letter, not two. -> Proposed fix: Change the Terms row to "One or two uppercase initials derived from the teammate's display name (e.g. AR for Alex Rivera, A for a single-word name), falling back to the first letter of the email when the name is empty", or change U8 to always produce two characters (for example, padding from the email). All other ports, paths, stage probabilities, endpoints, phase commands, and requirement ID ranges are consistent across SPEC.md and the linked docs (TECH_STACK.md, architecture.md, backend.md, frontend.md, visual-design.md, testing.md).
+
+## [2026-11-28 16:08:35 UTC] spec_review (pause)
+- **Outcome:** pause
+- **Agent:** crm/qa
+- **Summary:** SPEC review requires human updates: 1) Terms table says "Two-letter uppercase initials" (SPEC.md line 45) but backend.md U8 (line 46) defines single-word names using only the first letter (1 char) and empty names falling back to first letter of email (1 char) — a direct internal contradiction. -> Recommendation: In SPEC.md, change the Terms row for Initials to 'One or two uppercase initials derived from the teammate's display name (e.g. AR for Alex Rivera, A for a single-word name, or first letter of email when the name is empty)' so it matches U8, OR alternatively change U8 to always produce two characters. Please edit SPEC.md, then resume with: gt mayor workflow resume wf-29.
+
+## [2026-11-28 16:12:01 UTC] spec_review (success)
+- **Outcome:** success
+- **Agent:** crm/qa
+- **Summary:** SPEC.md verified: The human operator resolved the initials contradiction (SPEC.md Terms table now matches backend.md U8 — both specify one or two uppercase initials derived from display name, with single-word fallback to first letter and empty fallback to first letter of email). All other consistency checks pass (ports: 8080, paths: accountable/, schemas, stage probabilities 5/20/40/70/100/0, and phase order aligned across root spec and area docs). Workflow profile indexed (25 files, 4 phases). Ready for Architect design.

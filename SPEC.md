@@ -42,7 +42,7 @@ Around them, a **global search box** in the top bar finds any organization, cont
 | Term | Meaning |
 |---|---|
 | Teammate | A local team user who signs in with email and password (seeded with 4 demo teammates on first run) |
-| Initials | Two-letter uppercase initials derived from the teammate's display name (e.g. `AR` for Alex Rivera) |
+| Initials | One or two uppercase initials (e.g. `AR` for Alex Rivera, `A` for single‑word name, or first letter of email when name empty) |
 | Added by / Last changed by | Teammate ID/name recorded on every create and update of an organization, contact, deal, or activity |
 | Expected revenue | `round(value_cents * probability / 100)` summed across open deals (stages other than `Won` and `Lost`), using whole-number half-up rounding |
 | Overdue follow-up | Activity with `done = false` and non-empty `follow_up` date strictly before today (`YYYY-MM-DD`) |
