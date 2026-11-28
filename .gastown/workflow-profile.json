@@ -74,7 +74,7 @@
           "accountable/web/app.js",
           "accountable/web/style.css"
         ],
-        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
+        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js && grep -qi dashboard accountable/web/index.html && grep -qi organizations accountable/web/index.html && grep -qi contacts accountable/web/index.html && grep -qi deals accountable/web/index.html && grep -qi pipeline accountable/web/index.html",
         "depends_on": [
           "full-api"
         ],
