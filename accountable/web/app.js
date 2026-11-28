@@ -169,4 +169,139 @@
         '<td>' + esc(c.name) + '</td>' +
         '<td>' + esc(c.email) + '</td>' +
         '<td>' + esc(c.phone) + '</td>' +
-        '<td>' + esc(orgName(c.organ
+        '<td>' + esc(orgName(c.organization_id)) + '</td>' +
+        '<td><button type="button" data-action="delete-contact" data-id="' + esc(c.id) + '">Delete</button></td>' +
+        '</tr>';
+    }).join('');
+    toggleEmpty('contacts-empty', state.contacts.length === 0);
+  }
+
+  function submitContact(event) {
+    event.preventDefault();
+    var form = event.target;
+    var payload = {
+      name: form.elements['name'] ? form.elements['name'].value.trim() : '',
+      email: form.elements['email'] ? form.elements['email'].value.trim() : '',
+      phone: form.elements['phone'] ? form.elements['phone'].value.trim() : '',
+      organization_id: form.elements['organization_id'] ? form.elements['organization_id'].value : ''
+    };
+    if (!payload.name) {
+      setError('contact-error', 'Name is required');
+      return;
+    }
+    setError('contact-error', '');
+    request('POST', API.contacts, payload).then(function () {
+      form.reset();
+      return loadContacts();
+    }).then(renderDashboard).catch(function (err) {
+      setError('contact-error', err.message);
+    });
+  }
+
+  function deleteContact(id) {
+    request('DELETE', API.contacts + '/' + encodeURIComponent(id)).then(function () {
+      return loadContacts();
+    }).then(renderDashboard).catch(function (err) {
+      setError('contact-error', err.message);
+    });
+  }
+
+  // ---------- Deals ----------
+
+  function loadDeals() {
+    return request('GET', API.deals).then(function (data) {
+      state.deals = Array.isArray(data) ? data : [];
+      renderDeals();
+    }).catch(function (err) {
+      setError('deal-error', err.message);
+    });
+  }
+
+  function renderDeals() {
+    var tbody = byId('deals-tbody');
+    if (tbody) {
+      tbody.innerHTML = state.deals.map(function (d) {
+        var late = CLOSED_STAGES.indexOf(d.stage) === -1 && d.close_date &&
+          String(d.close_date) < new Date().toISOString().slice(0, 10);
+        return '<tr' + (late ? ' class="late"' : '') + '>' +
+          '<td>' + esc(d.title) + '</td>' +
+          '<td>' + esc(orgName(d.organization_id)) + '</td>' +
+          '<td>' + esc(d.stage) + '</td>' +
+          '<td>' + esc(d.value) + '</td>' +
+          '<td><button type="button" data-action="delete-deal" data-id="' + esc(d.id) + '">Delete</button></td>' +
+          '</tr>';
+      }).join('');
+    }
+    toggleEmpty('deals-empty', state.deals.length === 0);
+  }
+
+  function submitDeal(event) {
+    event.preventDefault();
+    var form = event.target;
+    var payload = {
+      title: form.elements['title'] ? form.elements['title'].value.trim() : '',
+      organization_id: form.elements['organization_id'] ? form.elements['organization_id'].value : '',
+      stage: form.elements['stage'] ? form.elements['stage'].value : 'prospecting',
+      value: form.elements['value'] ? Number(form.elements['value'].value) || 0 : 0
+    };
+    if (!payload.title) {
+      setError('deal-error', 'Title is required');
+      return;
+    }
+    setError('deal-error', '');
+    request('POST', API.deals, payload).then(function () {
+      form.reset();
+      return loadDeals();
+    }).then(renderDashboard).catch(function (err) {
+      setError('deal-error', err.message);
+    });
+  }
+
+  function deleteDeal(id) {
+    request('DELETE', API.deals + '/' + encodeURIComponent(id)).then(function () {
+      return loadDeals();
+    }).then(renderDashboard).catch(function (err) {
+      setError('deal-error', err.message);
+    });
+  }
+
+  // ---------- Wiring ----------
+
+  function loadAll() {
+    return Promise.all([loadOrganizations(), loadContacts(), loadDeals()]).then(renderDashboard);
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', function (event) {
+      var nav = event.target.closest ? event.target.closest('[data-section]') : null;
+      if (nav && nav.tagName === 'A') {
+        event.preventDefault();
+        showSection(nav.getAttribute('data-section'));
+        return;
+      }
+      var btn = event.target.closest ? event.target.closest('[data-action]') : null;
+      if (!btn) return;
+      var action = btn.getAttribute('data-action');
+      var id = btn.getAttribute('data-id');
+      if (action === 'delete-organization') deleteOrganization(id);
+      else if (action === 'delete-contact') deleteContact(id);
+      else if (action === 'delete-deal') deleteDeal(id);
+    });
+
+    var forms = [
+      ['organization-form', submitOrganization],
+      ['contact-form', submitContact],
+      ['deal-form', submitDeal]
+    ];
+    forms.forEach(function (pair) {
+      var form = byId(pair[0]);
+      if (form) form.addEventListener('submit', pair[1]);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    bindEvents();
+    showSection('dashboard');
+    loadAll();
+  });
+})();

@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in store.go: internal/store/store.go:386:50: undefined: amountCents",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/store/store.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:38:05Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in handlers.go: internal/api/handlers.go:183:15: undefined: currentDealStage",
       "source": "verify_fix",
       "bead_path": "accountable/internal/api/handlers.go",
@@ -59,6 +51,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T11:05:51Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Test review lesson: Root cause: Implementation defect in core-ui code, specifically a SyntaxError in accountable/web/app.js at line 172",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T11:37:42Z"
     }
   ]
 }
