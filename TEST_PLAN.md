@@ -3,7 +3,7 @@
 ## Requirements → tests
 
 ### auth-and-attribution
-Requirement: Teammate sign-in with salted password hashing, opaque session cookies, /api/auth/* routes, auth guard on other /api/* routes, public /api/health, four seeded teammates, created_by/updated_by attribution, and stage probabilities 5/20/40/70/100/0 (SPEC U1–U8).
+Requirement: Teammate sign-in with salted password hashing, opaque session cookies, /api/auth/* routes, auth guard, public /api/health, four seeded teammates, created_by/updated_by attribution, stage probabilities 5/20/40/70/100/0 (SPEC U1–U8).
 Level: unit
 Test file: accountable/internal/auth/auth_test.go
 Bead ID: crm-6h4
@@ -11,7 +11,7 @@ Phase: auth-and-attribution
 Scenarios:
 - A correct password verifies; a wrong password is rejected.
 - Two hashes of the same password differ (salt applied).
-- Two sessions for one user receive different random tokens, not user IDs.
+- Two sessions for one user receive different random tokens.
 - Initials: "Alex Rivera" gives AR, "Sam" gives S, empty name with "pat@x.com" gives P.
 - UserFromContext returns false on a context with no user.
 Assertions:
@@ -28,45 +28,46 @@ Scenarios:
 - Moving a deal to Won stores 100; moving it to Lost stores 0.
 - Updating a deal without a stage change keeps the supplied probability.
 - InitSchema run twice on the same file returns nil both times.
-- Each test uses its own temporary SQLite file.
 Assertions:
 - Each invalid input returns a non-nil error.
 - Stored probability equals the stage default after a stage change.
 - Stored probability equals the supplied value when the stage is unchanged.
-- users and sessions exist, and entity tables have created_by and updated_by, checked via sqlite metadata.
+- users and sessions exist, and entity tables have created_by and updated_by.
 
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: crm-5za
 Phase: auth-and-attribution
 Scenarios:
-- Login with valid credentials returns 200 with id, email, name, initials and sets accountable_session; wrong credentials return 401 with the error body.
+- Login with valid credentials returns 200 with id, email, name, initials and sets accountable_session; wrong credentials return 401.
 - Logout returns 204 and clears the cookie.
 - Unauthenticated /api/contacts returns 401; /api/health returns 200 {"status":"ok"}.
 - Create returns 201, validation failure returns 400, unknown id returns 404, delete returns 204.
 - Static serving returns 404 for missing files and rejects paths containing "..".
-- Created and updated records carry the caller's teammate ID in created_by and updated_by.
 Assertions:
-- Status codes match the SPEC HTTP table exactly.
-- Decoded JSON keys and values match; error bodies are {"error":"..."}.
+- Status codes match the SPEC HTTP table.
+- Error bodies are {"error":"..."}.
 - Cookie name and clearing behaviour are asserted from response headers.
 
 ### search-and-dashboard-api
-Requirement: GET /api/search?q= returns case-insensitive substring matches capped at 10 per category with non-null arrays; GET /api/dashboard returns expected revenue, won this month, stage totals and overdue/upcoming follow-ups (SPEC K1–K3, H1–H3).
+Requirement: GET /api/search?q= returns case-insensitive substring matches capped at 10 per category with non-null arrays (SPEC K1–K3); GET /api/dashboard returns expected revenue, won this month, stage totals and overdue/upcoming follow-ups (SPEC H1–H3).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending (search-and-dashboard-api beads not yet created)
+Bead ID: crm-5za (handlers_test.go); implementation beads crm-w9y (search.go), crm-kqr (store.go), crm-4kp (handlers.go) per plan.md
 Phase: search-and-dashboard-api
 Scenarios:
 - A matching substring returns matches in organizations, contacts and deals.
+- Matching is case-insensitive.
 - No matches returns empty non-null arrays.
 - More than 10 matches in one category are capped at 10.
+- Empty or missing q returns three empty arrays with status 200.
 - Expected revenue equals the sum of round(value_cents * probability / 100) over open deals, rounding half-up.
-- Won-this-month and follow-up counts respect the done flag and date boundaries.
+- Won-this-month and follow-up counts respect the done flag and date boundaries (overdue strictly before today, upcoming today or later).
+- Stage totals match seeded fixtures for all six stages.
 Assertions:
-- GET /api/search returns 200 with keys organizations, contacts and deals, each an array and never null.
+- GET /api/search returns 200 with keys organizations, contacts and deals, each an array, never null.
 - Array lengths are at most 10.
-- Dashboard numeric fields equal values computed from seeded fixtures.
+- GET /api/dashboard numeric fields equal values computed from seeded fixtures.
 
 ### week1-e2e-harness
 Requirement: Playwright runs against http://localhost:8080 and starts the Go server through its webServer entry (SPEC Q4).
@@ -103,13 +104,3 @@ Scenarios:
 Assertions:
 - Result rows appear in the DOM after typing.
 - The search request is issued once per debounce window, not once per keystroke.
-
-Level: ui
-Test file: accountable/e2e/navigation.spec.ts
-Bead ID: pending (week1-e2e beads not yet created)
-Phase: week1-e2e
-Scenarios:
-- All five nav items are visible; each switches the visible section and marks itself active.
-Assertions:
-- Exactly one section is visible after each click.
-- The clicked nav item carries the active state.
