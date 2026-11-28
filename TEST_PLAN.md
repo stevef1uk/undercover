@@ -51,7 +51,7 @@ Assertions:
 Requirement: Case-insensitive substring search capped at 10 per category with non-null arrays (K1–K3).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
+Bead ID: crm-w9y
 Phase: search-and-dashboard-api
 Scenarios:
 - Search query "acme" matches "Acme Corp" case-insensitively.
@@ -65,7 +65,7 @@ Assertions:
 Requirement: Enriched dashboard with expected revenue, won this month, stage totals, overdue and upcoming follow-ups (H1–H3).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
+Bead ID: crm-w9y
 Phase: search-and-dashboard-api
 Scenarios:
 - Expected revenue sums rounded value cents times probability, divided by 100, over open deals, excluding Won and Lost.
@@ -99,10 +99,20 @@ Phase: week1-e2e
 Scenarios:
 - Valid sign-in opens the dashboard; invalid credentials show "invalid email or password".
 - Sign out removes accountable_session and returns to sign-in.
-- harness.spec.ts asserts the baseURL and the webServer entry from the config.
 Assertions:
 - Visible error text matches the 401 error body.
 - Session cookie is set after login and removed after sign out.
+
+### week1-e2e
+Requirement: Playwright config wiring (baseURL http://localhost:8080, webServer running cd accountable && go run ./cmd/server) (Q4).
+Level: integration
+Test file: accountable/e2e/harness.spec.ts
+Bead ID: pending
+Phase: week1-e2e
+Scenarios:
+- harness.spec.ts asserts the baseURL and the webServer entry from playwright.config.ts.
+Assertions:
+- Config baseURL equals http://localhost:8080 and webServer command equals cd accountable && go run ./cmd/server.
 
 ### week1-e2e
 Requirement: Sign-in view, initials menu with theme toggle and Sign out, and top-bar search debounce exercised through the browser (N1–N7, U1–U8, K4–K6).
