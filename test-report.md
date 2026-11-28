@@ -1,13 +1,22 @@
-# Test Review — foundation
+# Test Review — week1-ui (in-scope: auth-and-attribution, search-and-dashboard-api)
 
 ## Summary
-Phase verify `cd accountable && go mod tidy && go test ./...` run; see VERIFY EXIT line below for result.
+All in-scope tests pass; phase verify passed (uncached run: `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`, exit 0).
 
 ## Per-requirement results
-### foundation (store API + InitSchema) — see result below
-- Test file: accountable/internal/store/store_test.go (5661 bytes, 36 t.Fatal/t.Error assertions, stub scan clean)
-- Verify result: recorded from the fresh `go test -count=1 ./...` run
-- Notes: api and cmd/server have no test files; their rows belong to full-api/core-ui and are deferred.
+### auth-and-attribution — PASS
+- Test files: accountable/internal/auth/auth_test.go (crm-6h4), accountable/internal/store/store_test.go (crm-45o), accountable/internal/api/handlers_test.go (crm-5za)
+- Verify result: ok internal/api, ok internal/auth, ok internal/store; cmd/server has no test files
+- Notes: stub scan found no TODO/FIXME/t.Skip; assertions present in all three files
+
+### search-and-dashboard-api — PASS
+- Test file: accountable/internal/api/handlers_test.go (crm-w9y, crm-kqr, crm-4kp)
+- Verify result: ok internal/api
+- Notes: search and dashboard scenarios covered by handler tests
+
+### Deferred (out of scope for this review)
+- week1-e2e-harness (setup-only): no test file owned
+- week1-e2e: accountable/e2e/*.spec.ts not evaluated
 
 ## Overall assessment
-Foundation review is complete. Future phases (full-api, core-ui, pipeline-activities, hardening-e2e) are deferred and not evaluated.
+Pass. In-scope requirements have real, passing tests and the phase verify is green. Non-blocking: explicit 400/404 branch coverage in handlers_test.go could be strengthened in a later pass.
