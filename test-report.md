@@ -1,37 +1,31 @@
 # Test Review — full-api
 
 ## Summary
-Phase verify `cd accountable && go test ./...` passed (EXIT=0, both cached and `-count=1`). Coverage against TEST_PLAN.md is incomplete: the seven full-api functions exist, but several planned scenarios have no assertion.
+Phase verify passed (`cd accountable && go test -count=1 ./...`: internal/api ok, internal/store ok), but review of the repaired tests shows the four original findings are NOT covered. Outcome: failure.
 
 ## Per-requirement results
-### foundation — PASS
-- Test file: accountable/internal/api/handlers_test.go
-- Verify result: passed (`ok accountable/internal/api`)
-- Notes: TestIndexAndStaticRoutes, TestStaticRejectsDotDot, TestInvalidJSONReturnsJSONError, TestCreateOrganizationReturns201, TestUpdateAndDeleteUnknownOrganizationReturn404, TestDeleteExistingOrganizationReturns204 are present.
-
 ### full-api — FAIL
 - Test file: accountable/internal/api/handlers_test.go
-- Verify result: passed, but the planned scenarios below are not asserted.
-- Covered:
-  - TestDealsRoutesStatusCodes: list 200, create 201, update 200, unknown update 404 with error body, delete 204.
-  - TestUpdateDealStageChangeSetsStageProbability: stage Proposal yields probability 50.
-  - TestUpdateDealUnchangedStageKeepsSuppliedProbability: unchanged stage keeps 33.
-  - TestCreateDealRejectsNegativeValueAndProbability: value -1 and probability 150 return 400 with error body.
-  - TestActivitiesRoutesStatusCodes: list 200, create 201, update 200, unknown update 404, delete 204.
-  - TestCreateActivityRejectsUnknownType: type "bogus" returns 400 with error body.
-  - TestListActivitiesNewestFirst: newest activity is first.
-- Missing:
-  - TestActivitiesRoutesStatusCodes does not call the contact_id or deal_id filters.
-  - TestListActivitiesNewestFirst seeds two activities, not three, and does not test the contact_id or deal_id filters.
-  - TestCreateActivityRejectsUnknownType does not assert that note, call and email return 201.
-  - TestDealsRoutesStatusCodes does not assert the probability-101 boundary from TestCreateDealRejectsNegativeValueAndProbability (only 150 is checked).
-- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":387,"excerpt":"	if len(rows) < 2 {"}
-- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":390,"excerpt":"	if d, _ := rows[0][\"description\"].(string); d != \"new\" {"}
-- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":82,"excerpt":"func assertErrorBody(t *testing.T, body string) {"}
+- Verify result: passed (green), coverage insufficient
+- Notes:
+  1. TestListActivitiesNewestFirst (line 364) still seeds two activities. The length check at line 387 is `if len(rows) < 2`, not three. There are no contact_id or deal_id filter calls anywhere in the function, so filter coverage is missing.
+  2. TestActivitiesRoutesStatusCodes (line 322) has no GET calls with contact_id or deal_id query filters.
+  3. TestCreateActivityRejectsUnknownType (line 352) asserts only the 400 for type "bogus" (line 358-361). It does not POST note, call or email and assert 201.
+  4. TestCreateDealRejectsNegativeValueAndProbability (line 299) sends probability 150 at line 313 and asserts 400 at line 314. It does not send probability 101.
 
-### core-ui — DEFERRED (accountable/e2e/navigation.spec.ts)
-### pipeline-activities — DEFERRED (accountable/e2e/pipeline.spec.ts)
-### hardening-e2e — DEFERRED (accountable/e2e/organizations.spec.ts)
+### foundation — deferred to completed-phase check (file exists, verify green)
+
+### core-ui, pipeline-activities, hardening-e2e — DEFERRED (future phases, not evaluated)
+
+## Evidence
+- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":387,"excerpt":"if len(rows) < 2 {"}
+- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":313,"excerpt":"rec = doRequest(mux, http.MethodPut, path, `{\"name\":\"Ok\",\"stage\":\"New\",\"value_cents\":100,\"probability\":150}`)"}
+- Evidence: {"file":"accountable/internal/api/handlers_test.go","line":361,"excerpt":"assertErrorBody(t, rec.Body.String())"}
 
 ## Overall assessment
-FAIL for full-api. Test repair is needed in accountable/internal/api/handlers_test.go: add the contact_id and deal_id filter assertions, seed three activities for the newest-first ordering check, assert note/call/email return 201, and cover the probability 101 boundary. Reopen crm-d4j.
+Failure. Owning bead: crm-d4j (closed; reopen). Required test repairs in accountable/internal/api/handlers_test.go:
+- Seed a third activity and assert the list is newest-first across three rows.
+- Add contact_id and deal_id filter GETs to the activities route test and assert narrowed results.
+- Assert note, call and email POSTs return 201 in the unknown-type test.
+- Add a probability 101 PUT returning 400 in the negative/probability deal test.
+Then re-run `cd accountable && go test -count=1 ./...`.
