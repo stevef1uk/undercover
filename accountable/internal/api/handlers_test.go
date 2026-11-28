@@ -455,3 +455,89 @@ func TestListActivitiesNewestFirst(t *testing.T) {
 		t.Fatalf("newest activity %q at index %d, after older %q at index %d", "new", idxNew, "old", idxOld)
 	}
 }
+
+func TestAuthFlowAndGuard(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+	session := testToken
+	defer func() { testToken = session }()
+
+	t.Run("health is public", func(t *testing.T) {
+		testToken = ""
+		rec := doRequest(mux, http.MethodGet, "/api/health", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/health without session: status = %d, want 200", rec.Code)
+		}
+	})
+
+	t.Run("protected route without session is 401", func(t *testing.T) {
+		testToken = ""
+		rec := doRequest(mux, http.MethodGet, "/api/organizations", "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("GET /api/organizations without session: status = %d, want 401", rec.Code)
+		}
+		assertErrorBody(t, rec.Body.String())
+	})
+
+	t.Run("login rejects wrong password", func(t *testing.T) {
+		testToken = ""
+		rec := doRequest(mux, http.MethodPost, "/api/auth/login", `{"email":"test@accountable.local","password":"wrong"}`)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("login with wrong password: status = %d, want 401 (body: %s)", rec.Code, rec.Body.String())
+		}
+		assertErrorBody(t, rec.Body.String())
+	})
+
+	t.Run("login issues session cookie", func(t *testing.T) {
+		testToken = ""
+		rec := doRequest(mux, http.MethodPost, "/api/auth/login", `{"email":"test@accountable.local","password":"password123"}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("login: status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
+		}
+		token := ""
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == auth.SessionCookieName {
+				token = c.Value
+			}
+		}
+		if token == "" {
+			t.Fatalf("login did not set %s cookie", auth.SessionCookieName)
+		}
+		if email, _ := decodeMap(t, rec.Body.String())["email"].(string); email != "test@accountable.local" {
+			t.Fatalf("login email = %q, want test@accountable.local", email)
+		}
+	})
+
+	t.Run("me returns current user with session", func(t *testing.T) {
+		testToken = session
+		rec := doRequest(mux, http.MethodGet, "/api/auth/me", "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/auth/me with session: status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
+		}
+		if email, _ := decodeMap(t, rec.Body.String())["email"].(string); email != "test@accountable.local" {
+			t.Fatalf("me email = %q, want test@accountable.local", email)
+		}
+	})
+
+	t.Run("me without session is 401", func(t *testing.T) {
+		testToken = ""
+		rec := doRequest(mux, http.MethodGet, "/api/auth/me", "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("GET /api/auth/me without session: status = %d, want 401", rec.Code)
+		}
+	})
+
+	// Logout invalidates the session, so it runs last.
+	t.Run("logout ends session", func(t *testing.T) {
+		testToken = session
+		rec := doRequest(mux, http.MethodPost, "/api/auth/logout", "")
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("logout: status = %d, want 204 (body: %s)", rec.Code, rec.Body.String())
+		}
+		rec = doRequest(mux, http.MethodGet, "/api/organizations", "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("GET /api/organizations after logout: status = %d, want 401", rec.Code)
+		}
+	})
+}

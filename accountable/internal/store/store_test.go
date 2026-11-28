@@ -210,3 +210,126 @@ func TestDeleteContact(t *testing.T) {
 		t.Fatalf("second delete: expected ErrNotFound, got %v", err)
 	}
 }
+
+func tableExists(t *testing.T, db *sql.DB, name string) bool {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&n); err != nil {
+		t.Fatalf("table lookup %s: %v", name, err)
+	}
+	return n == 1
+}
+
+func columnExists(t *testing.T, db *sql.DB, table, col string) bool {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n); err != nil {
+		t.Fatalf("column lookup %s.%s: %v", table, col, err)
+	}
+	return n == 1
+}
+
+func TestInitSchemaCreatesUsersAndSessions(t *testing.T) {
+	db := newTestDB(t)
+	for _, name := range []string{"users", "sessions"} {
+		if !tableExists(t, db, name) {
+			t.Fatalf("expected table %s to exist", name)
+		}
+	}
+}
+
+func TestInitSchemaAddsAttributionColumns(t *testing.T) {
+	db := newTestDB(t)
+	for _, table := range []string{"organizations", "contacts", "deals", "activities"} {
+		for _, col := range []string{"created_by", "updated_by"} {
+			if !columnExists(t, db, table, col) {
+				t.Fatalf("expected column %s.%s to exist", table, col)
+			}
+		}
+	}
+}
+
+func TestInitSchemaAttributionIdempotent(t *testing.T) {
+	db := newTestDB(t)
+	if err := InitSchema(db); err != nil {
+		t.Fatalf("second init schema: %v", err)
+	}
+}
+
+func TestUserAndSessionRoundTrip(t *testing.T) {
+	db := newTestDB(t)
+	res, err := db.Exec(`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`,
+		"Alex Rivera", "alex@example.test", "hash", nowRFC3339())
+	if err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	uid, err := res.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		"tok-123", uid, nowRFC3339(), nowRFC3339()); err != nil {
+		t.Fatalf("insert session: %v", err)
+	}
+	var gotUser int64
+	var gotEmail string
+	if err := db.QueryRow(`SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`, "tok-123").Scan(&gotUser, &gotEmail); err != nil {
+		t.Fatalf("join session: %v", err)
+	}
+	if gotUser != uid || gotEmail != "alex@example.test" {
+		t.Fatalf("unexpected session owner: id=%d email=%q", gotUser, gotEmail)
+	}
+	if _, err := db.Exec(`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`,
+		"Dup", "alex@example.test", "hash", nowRFC3339()); err == nil {
+		t.Fatal("expected unique email constraint to reject duplicate")
+	}
+}
+
+func TestCreateOrganizationRecordsActor(t *testing.T) {
+	db := newTestDB(t)
+	ctx := WithActor(context.Background(), 7)
+	o, err := CreateOrganization(ctx, "Attributed", "", "", "")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var createdBy, updatedBy sql.NullInt64
+	if err := db.QueryRow(`SELECT created_by, updated_by FROM organizations WHERE id = ?`, o.ID).Scan(&createdBy, &updatedBy); err != nil {
+		t.Fatalf("read attribution: %v", err)
+	}
+	if !createdBy.Valid || createdBy.Int64 != 7 || !updatedBy.Valid || updatedBy.Int64 != 7 {
+		t.Fatalf("expected created_by=7 updated_by=7, got %+v %+v", createdBy, updatedBy)
+	}
+}
+
+func TestUpdateOrganizationChangesUpdatedBy(t *testing.T) {
+	db := newTestDB(t)
+	o, err := CreateOrganization(WithActor(context.Background(), 1), "Original", "", "", "")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := UpdateOrganization(WithActor(context.Background(), 2), o.ID, "Renamed", "", "", ""); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	var createdBy, updatedBy int64
+	if err := db.QueryRow(`SELECT created_by, updated_by FROM organizations WHERE id = ?`, o.ID).Scan(&createdBy, &updatedBy); err != nil {
+		t.Fatalf("read attribution: %v", err)
+	}
+	if createdBy != 1 || updatedBy != 2 {
+		t.Fatalf("expected created_by=1 updated_by=2, got %d %d", createdBy, updatedBy)
+	}
+}
+
+func TestCreateWithoutActorLeavesAttributionNull(t *testing.T) {
+	db := newTestDB(t)
+	o, err := CreateOrganization(context.Background(), "Anonymous", "", "", "")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var createdBy sql.NullInt64
+	if err := db.QueryRow(`SELECT created_by FROM organizations WHERE id = ?`, o.ID).Scan(&createdBy); err != nil {
+		t.Fatalf("read attribution: %v", err)
+	}
+	if createdBy.Valid {
+		t.Fatalf("expected NULL created_by without actor, got %d", createdBy.Int64)
+	}
+}

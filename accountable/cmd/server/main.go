@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -64,7 +65,14 @@ func main() {
 	api.RegisterRoutes(http.DefaultServeMux)
 
 	log.Println("listening on :8080")
-	if err := http.ListenAndServe(":8080", http.DefaultServeMux); err != nil {
+	if err := http.ListenAndServe(listenAddr(), http.DefaultServeMux); err != nil {
 		log.Fatalf("serve: %v", err)
 	}
+}
+
+func listenAddr() string {
+	if p := os.Getenv("PORT"); p != "" {
+		return ":" + p
+	}
+	return ":8080"
 }

@@ -15,6 +15,23 @@ import (
 // DB is the package-level database handle, set by the entrypoint after InitSchema.
 var DB *sql.DB
 
+type actorKey struct{}
+
+// WithActor returns a copy of ctx that records id as the acting user for
+// created_by / updated_by attribution on store writes.
+func WithActor(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, actorKey{}, id)
+}
+
+// actorFrom returns the acting user's id from ctx, or nil when none is set.
+func actorFrom(ctx context.Context) sql.NullInt64 {
+	id, ok := ctx.Value(actorKey{}).(int64)
+	if !ok {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: id, Valid: true}
+}
+
 // ErrNotFound is returned when a requested row does not exist.
 var ErrNotFound = errors.New("not found")
 
@@ -141,8 +158,8 @@ func CreateOrganization(ctx context.Context, name, website, industry, notes stri
 		return Organization{}, err
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO organizations (name, website, industry, notes, created_at) VALUES (?, ?, ?, ?, ?)`,
-		name, website, industry, notes, nowRFC3339())
+		`INSERT INTO organizations (name, website, industry, notes, created_at, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		name, website, industry, notes, nowRFC3339(), actorFrom(ctx), actorFrom(ctx))
 	if err != nil {
 		return Organization{}, err
 	}
@@ -159,8 +176,8 @@ func UpdateOrganization(ctx context.Context, id int64, name, website, industry, 
 		return Organization{}, err
 	}
 	if err := execOne(ctx,
-		`UPDATE organizations SET name = ?, website = ?, industry = ?, notes = ? WHERE id = ?`,
-		name, website, industry, notes, id); err != nil {
+		`UPDATE organizations SET name = ?, website = ?, industry = ?, notes = ?, updated_by = ? WHERE id = ?`,
+		name, website, industry, notes, actorFrom(ctx), id); err != nil {
 		return Organization{}, err
 	}
 	d, err := database()
@@ -239,8 +256,8 @@ func CreateContact(ctx context.Context, name, email, phone, jobTitle string, org
 		org = sql.NullInt64{Int64: *orgID, Valid: true}
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO contacts (name, email, phone, job_title, organization_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		name, email, phone, jobTitle, org, status, nowRFC3339())
+		`INSERT INTO contacts (name, email, phone, job_title, organization_id, status, created_at, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		name, email, phone, jobTitle, org, status, nowRFC3339(), actorFrom(ctx), actorFrom(ctx))
 	if err != nil {
 		return Contact{}, err
 	}
@@ -269,8 +286,8 @@ func UpdateContact(ctx context.Context, id int64, name, email, phone, jobTitle s
 		return Contact{}, invalid("status must be lead, qualified or customer")
 	}
 	if err := execOne(ctx,
-		`UPDATE contacts SET name = ?, email = ?, phone = ?, job_title = ?, organization_id = ?, status = ? WHERE id = ?`,
-		name, email, phone, jobTitle, nullID(orgID), status, id); err != nil {
+		`UPDATE contacts SET name = ?, email = ?, phone = ?, job_title = ?, organization_id = ?, status = ?, updated_by = ? WHERE id = ?`,
+		name, email, phone, jobTitle, nullID(orgID), status, actorFrom(ctx), id); err != nil {
 		return Contact{}, err
 	}
 	d, err := database()
@@ -381,8 +398,8 @@ func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage
 		return Deal{}, err
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO deals (name, organization_id, contact_id, stage, value_cents, probability, position, close_date, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, nowRFC3339())
+		`INSERT INTO deals (name, organization_id, contact_id, stage, value_cents, probability, position, close_date, created_at, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, nowRFC3339(), actorFrom(ctx), actorFrom(ctx))
 	if err != nil {
 		return Deal{}, err
 	}
@@ -421,8 +438,8 @@ func UpdateDeal(ctx context.Context, id int64, name string, orgID, contactID *in
 		probability = stageProbability[stage]
 	}
 	if err := execOne(ctx,
-		`UPDATE deals SET name = ?, organization_id = ?, contact_id = ?, stage = ?, value_cents = ?, probability = ?, close_date = ?, position = ? WHERE id = ?`,
-		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, position, id); err != nil {
+		`UPDATE deals SET name = ?, organization_id = ?, contact_id = ?, stage = ?, value_cents = ?, probability = ?, close_date = ?, position = ?, updated_by = ? WHERE id = ?`,
+		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, position, actorFrom(ctx), id); err != nil {
 		return Deal{}, err
 	}
 	return getDeal(ctx, d, id)
@@ -503,8 +520,8 @@ func CreateActivity(ctx context.Context, typ string, contactID, dealID *int64, d
 		return Activity{}, err
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO activities (type, description, happened_at, follow_up, done, contact_id, deal_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`,
-		typ, description, happenedAt, followUp, nullID(contactID), nullID(dealID), nowRFC3339())
+		`INSERT INTO activities (type, description, happened_at, follow_up, done, contact_id, deal_id, created_at, created_by, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+		typ, description, happenedAt, followUp, nullID(contactID), nullID(dealID), nowRFC3339(), actorFrom(ctx), actorFrom(ctx))
 	if err != nil {
 		return Activity{}, err
 	}
@@ -531,8 +548,8 @@ func UpdateActivity(ctx context.Context, id int64, typ, description, happenedAt,
 		return Activity{}, err
 	}
 	if err := execOne(ctx,
-		`UPDATE activities SET type = ?, description = ?, happened_at = ?, follow_up = ?, done = ? WHERE id = ?`,
-		typ, description, happenedAt, followUp, boolInt(done), id); err != nil {
+		`UPDATE activities SET type = ?, description = ?, happened_at = ?, follow_up = ?, done = ?, updated_by = ? WHERE id = ?`,
+		typ, description, happenedAt, followUp, boolInt(done), actorFrom(ctx), id); err != nil {
 		return Activity{}, err
 	}
 	d, err := database()

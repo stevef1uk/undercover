@@ -396,7 +396,9 @@ func requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, "not signed in")
 			return
 		}
-		next(w, r.WithContext(auth.WithUser(r.Context(), u)))
+		ctx := auth.WithUser(r.Context(), u)
+		ctx = store.WithActor(ctx, u.ID)
+		next(w, r.WithContext(ctx))
 	}
 }
 
