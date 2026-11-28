@@ -31,13 +31,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T11:46:53Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Runtime smoke failed: GET /api/activities?contact_id= returned 404 page not found",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 6,
       "updated_at": "2026-11-28T17:09:08Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
+      "source": "qa_rework",
+      "hits": 2,
+      "updated_at": "2026-11-28T17:11:33Z"
     }
   ]
 }
