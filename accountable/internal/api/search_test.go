@@ -140,3 +140,64 @@ func TestSearchCapsOrganizationsAtTen(t *testing.T) {
 		t.Fatalf("organizations len = %d, want exactly 10", len(body.Organizations))
 	}
 }
+
+// TestSearchMatchesOrgIndustryAndWebsite covers K1: organizations match on
+// industry and website as well as name.
+func TestSearchMatchesOrgIndustryAndWebsite(t *testing.T) {
+	openSearchTestDB(t)
+	ctx := context.Background()
+	if _, err := store.CreateOrganization(ctx, "Initech", "https://initech-labs.example", "Logistics", ""); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	if _, err := store.CreateOrganization(ctx, "Globex", "", "", ""); err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+
+	for _, q := range []string{"logistics", "initech-labs"} {
+		t.Run(q, func(t *testing.T) {
+			body := runSearch(t, "/api/search?q="+q)
+			if len(body.Organizations) != 1 {
+				t.Fatalf("organizations len = %d, want 1; body %+v", len(body.Organizations), body)
+			}
+			if name, _ := body.Organizations[0]["name"].(string); name != "Initech" {
+				t.Fatalf("organization name = %q, want %q", name, "Initech")
+			}
+		})
+	}
+}
+
+// TestSearchMatchesContactJobTitleAndDealStage covers K1: contacts match on
+// job title and deals match on stage, with results in their own categories.
+func TestSearchMatchesContactJobTitleAndDealStage(t *testing.T) {
+	openSearchTestDB(t)
+	ctx := context.Background()
+	org, err := store.CreateOrganization(ctx, "Initech", "", "", "")
+	if err != nil {
+		t.Fatalf("create org: %v", err)
+	}
+	orgID := org.ID
+	if _, err := store.CreateContact(ctx, "Peter Gibbons", "peter@initech.example", "", "Chief Quibble Officer", &orgID, ""); err != nil {
+		t.Fatalf("create contact: %v", err)
+	}
+	deal, err := store.CreateDeal(ctx, "Stapler Rollout", &orgID, nil, "New", 100000, "")
+	if err != nil {
+		t.Fatalf("create deal: %v", err)
+	}
+
+	t.Run("job title matches contact", func(t *testing.T) {
+		body := runSearch(t, "/api/search?q=quibble")
+		if len(body.Contacts) != 1 {
+			t.Fatalf("contacts len = %d, want 1; body %+v", len(body.Contacts), body)
+		}
+		if len(body.Organizations) != 0 || len(body.Deals) != 0 {
+			t.Fatalf("unexpected non-contact results: %+v", body)
+		}
+	})
+
+	t.Run("stage matches deal", func(t *testing.T) {
+		body := runSearch(t, "/api/search?q="+deal.Stage)
+		if len(body.Deals) != 1 {
+			t.Fatalf("deals len = %d, want 1; body %+v", len(body.Deals), body)
+		}
+	})
+}

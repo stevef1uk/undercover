@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -153,62 +152,17 @@ func updateDeal(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	prev, err := currentDealStage(r, id)
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
 	if in.Probability < 0 || in.Probability > 100 {
 		writeStoreError(w, fmt.Errorf("%w: probability must be between 0 and 100", store.ErrInvalid))
 		return
 	}
-	prob := in.Probability
-	if prev != "" && prev != in.Stage {
-		if p, ok := dealStageProbability[in.Stage]; ok {
-			prob = p
-		}
-	}
-	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, prob, in.CloseDate, in.Position)
+	// store.UpdateDeal resets probability when the stage changes.
+	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, in.Probability, in.CloseDate, in.Position)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
-}
-
-// dealStageProbability mirrors the store's stage-to-probability rule (percent).
-var dealStageProbability = map[string]int{
-	"New":         5,
-	"Qualified":   20,
-	"Proposal":    40,
-	"Negotiation": 70,
-	"Won":         100,
-	"Lost":        0,
-}
-
-// currentDealStage returns the stored stage of deal id, or "" when it does not exist.
-func currentDealStage(r *http.Request, id int64) (string, error) {
-	deals, err := store.ListDeals(r.Context())
-	if err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(deals)
-	if err != nil {
-		return "", err
-	}
-	var rows []struct {
-		ID    int64  `json:"id"`
-		Stage string `json:"stage"`
-	}
-	if err := json.Unmarshal(b, &rows); err != nil {
-		return "", err
-	}
-	for _, row := range rows {
-		if row.ID == id {
-			return row.Stage, nil
-		}
-	}
-	return "", nil
 }
 
 func deleteDeal(w http.ResponseWriter, r *http.Request) {
@@ -250,23 +204,11 @@ func listActivities(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	b, err := json.Marshal(acts)
-	if err != nil {
-		writeStoreError(w, err)
-		return
+	// store.ListActivities already orders newest first and returns a non-nil slice.
+	if acts == nil {
+		acts = []store.Activity{}
 	}
-	rows := []map[string]any{}
-	if err := json.Unmarshal(b, &rows); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	// Newest first: RFC3339 timestamps order correctly as strings.
-	sort.SliceStable(rows, func(i, j int) bool {
-		hi, _ := rows[i]["happened_at"].(string)
-		hj, _ := rows[j]["happened_at"].(string)
-		return hi > hj
-	})
-	writeJSON(w, http.StatusOK, rows)
+	writeJSON(w, http.StatusOK, acts)
 }
 
 // optionalIDQuery parses an optional positive int64 query parameter.

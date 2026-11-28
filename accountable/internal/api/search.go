@@ -18,6 +18,17 @@ type searchResult struct {
 	Deals         []store.Deal         `json:"deals"`
 }
 
+// containsAny reports whether q (already lowercased) is a substring of any of
+// fields, compared case-insensitively.
+func containsAny(q string, fields ...string) bool {
+	for _, f := range fields {
+		if strings.Contains(strings.ToLower(f), q) {
+			return true
+		}
+	}
+	return false
+}
+
 // searchHandler implements GET /api/search?q= as a case-insensitive substring
 // match across organizations, contacts and deals, capped at searchLimit each.
 func searchHandler(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +54,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if len(res.Organizations) >= searchLimit {
 			break
 		}
-		if strings.Contains(strings.ToLower(o.Name), q) {
+		if containsAny(q, o.Name, o.Industry, o.Website) {
 			res.Organizations = append(res.Organizations, o)
 		}
 	}
@@ -57,8 +68,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if len(res.Contacts) >= searchLimit {
 			break
 		}
-		if strings.Contains(strings.ToLower(c.Name), q) ||
-			strings.Contains(strings.ToLower(c.Email), q) {
+		if containsAny(q, c.Name, c.Email, c.JobTitle) {
 			res.Contacts = append(res.Contacts, c)
 		}
 	}
@@ -72,7 +82,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if len(res.Deals) >= searchLimit {
 			break
 		}
-		if strings.Contains(strings.ToLower(d.Name), q) {
+		if containsAny(q, d.Name, d.Stage) {
 			res.Deals = append(res.Deals, d)
 		}
 	}
