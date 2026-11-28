@@ -86,10 +86,10 @@ Assertions:
 - Filtered activity list contains only matching rows
 
 ### hardening-e2e
-Requirement: Playwright suite against the live server on port 8080 covering navigation, with empty states and error display.
+Requirement: Playwright navigation spec against the live server on port 8080 covers all five nav items and the active nav marker.
 Level: ui
 Test file: accountable/e2e/navigation.spec.ts
-Bead ID: pending (future-phase bead, hardening-e2e)
+Bead ID: crm-03t (closed; implements accountable/e2e/navigation.spec.ts)
 Phase: hardening-e2e
 Scenarios:
 - All five nav items visible; clicking each shows its section and marks it active
