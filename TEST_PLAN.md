@@ -68,17 +68,17 @@ Assertions:
 - expected_revenue, won_this_month, overdue, upcoming and stage totals equal the fixture values.
 
 ### week1-e2e-harness
-Requirement: Playwright starts the Go server through its webServer entry and the base URL on localhost port 8080 responds (SPEC Q4, Integration and testing section).
+Requirement: Playwright tooling is installed from accountable/package.json and accountable/playwright.config.ts resolves the Playwright CLI (SPEC Q4, Integration and testing section).
 Level: integration
-Test file: accountable/e2e/auth.spec.ts
-Bead ID: pending (future phase; no open bead yet)
+Test file: MISSING — workflow-profile.json declares no test file for phase week1-e2e-harness (only accountable/package.json and accountable/playwright.config.ts, which are config/manifest files, not tests). Architect must declare a test file or amend the delivery contract.
+Bead ID: crm-eja (package.json, in_progress); crm-hx3 (playwright.config.ts, open)
 Phase: week1-e2e-harness
 Scenarios:
-- The first spec boots the Go server through the webServer entry and reaches the base URL on localhost port 8080.
-- The Playwright CLI reports its version after dependencies install with ignore-scripts.
+- npm install with --ignore-scripts completes from accountable/package.json.
+- The Playwright CLI resolves and reports a version via accountable/playwright.config.ts.
 Assertions:
-- A request to the base URL returns 200 once the server is up.
-- The first page load completes with no uncaught console or page errors.
+- qa_verify_command "cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version" exits 0.
+- npx playwright --version prints a version string.
 
 ### week1-e2e
 Requirement: Sign-in, sign-out and wrong-password error through the real form (SPEC N1–N7, Q1–Q2).
