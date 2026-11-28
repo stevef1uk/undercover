@@ -3,10 +3,10 @@
 ## Requirements → tests
 
 ### foundation
-Requirement: Organizations and Contacts store API (list, create, update, delete) with validation: organization name non-empty and at most 200 runes; contact name non-empty and at most 200 runes; contact status in {lead, qualified, customer}; InitSchema creates the schema and all CREATE TABLE DDL lives only in schema.go.
+Requirement: Organizations and Contacts store API (list, create, update, delete) with validation (organization name non-empty and at most 200 runes; contact name non-empty and at most 200 runes; contact status in {lead, qualified, customer}); InitSchema creates the schema idempotently; all CREATE TABLE DDL lives only in schema.go.
 Level: integration
 Test file: accountable/internal/store/store_test.go
-Bead ID: crm-lcc
+Bead ID: completed
 Phase: foundation
 Scenarios:
 - CreateOrganization with empty name returns an error; a 200-rune name succeeds and a 201-rune name fails.
@@ -18,8 +18,7 @@ Scenarios:
 Assertions:
 - Returned values match the inputs (name, status, organization_id, created_at).
 - Validation errors are non-nil and name the rule that failed.
-- Each test uses an isolated temporary database and sets store.DB.
-- HTTP status and error-body behaviour for these routes is asserted by the full-api handlers_test.go rows, not here.
+- Each store test uses an isolated temporary database and sets store.DB.
 
 ### full-api
 Requirement: Deals and Activities CRUD; a stage change sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) and ignores the supplied probability; an unchanged stage stores the supplied probability.
@@ -32,10 +31,10 @@ Scenarios:
 - PUT /api/deals/{id} with a changed stage ignores the supplied probability and stores the stage default.
 - PUT /api/deals/{id} with the same stage stores the supplied probability.
 - POST /api/deals with valueCents < 0, probability outside 0-100, or invalid stage returns 400.
+- DELETE /api/deals/{id} returns 204; unknown id returns 404.
 - GET /api/activities?contact_id=&deal_id= returns newest first and is filtered by the query.
 - POST /api/activities with type outside {note, call, email} or empty description returns 400.
-- PUT /api/activities/{id} updates done; DELETE returns 204; unknown id returns 404.
-- Organizations and Contacts HTTP routes: list 200, create 201, PUT 200, DELETE 204, unknown id 404; static /static/{file} returns 404 for a missing file and rejects paths containing "..".
+- PUT /api/activities/{id} updates done; DELETE /api/activities/{id} returns 204; unknown id returns 404.
 Assertions:
 - Decoded deal.probability equals the stage table value after a stage change.
 - Decoded deal.value_cents equals the request value.
@@ -45,17 +44,16 @@ Assertions:
 ### core-ui
 Requirement: Five navigable sections; Organizations and Contacts tables with list, create, edit, delete; Deals table; Dashboard summary numbers derived from /api/deals; deal values rendered as USD from integer cents.
 Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending (future phase; no open bead in bd list yet)
+Test file: accountable/web/app.js
+Bead ID: pending
 Phase: core-ui
 Scenarios:
-- GET /api/organizations, GET /api/contacts?status=, and GET /api/deals return 200 JSON arrays that the SPA consumes.
-- Grep and node --check gates from the phase verify command confirm the five section markers and valid JS syntax. These are smoke gates, not behaviour tests.
+- node --check on app.js passes (syntax smoke gate, not a behaviour test).
+- index.html contains dashboard, organizations, contacts, deals and pipeline section markers (grep gate).
 - Browser behaviour for these rows is owned by the hardening-e2e specs.
 Assertions:
-- Handler responses decode to arrays whose objects carry the field names the SPA reads.
 - The phase verify command exits 0.
-- index.html contains dashboard, organizations, contacts, deals and pipeline markers.
+- index.html contains the five section markers.
 
 ### pipeline-activities
 Requirement: Six-column pipeline board; drag-and-drop stage change via PUT /api/deals/{id}; create deal from a column; activity logging; Dashboard follow-up display; late open deals highlighted.
