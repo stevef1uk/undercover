@@ -206,6 +206,7 @@ Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-ins
 Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display and enriched dashboard and pipeline. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
 
 ### week1-e2e-harness
+Setup-only phase: this phase owns no Playwright spec or test file in TEST_PLAN.md. Its acceptance proves only the manifest and config (`npx playwright --version`). Every spec, including `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts`, belongs to the week1-e2e phase. Its bead IDs stay pending until planning creates them.
 
 Create `accountable/package.json` and `accountable/playwright.config.ts` with the Playwright dependency and `baseURL: 'http://localhost:8080'`. The config starts the server through a `webServer` entry that runs `cd accountable && go run ./cmd/server`. Verified by `cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version`.
 
