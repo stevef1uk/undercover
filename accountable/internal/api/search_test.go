@@ -101,7 +101,7 @@ func TestSearchEmptyQueryReturnsNonNullArrays(t *testing.T) {
 
 // TestSearchIsCaseInsensitive covers K1: "acme" matches "Acme Corp" regardless
 // of letter case in the query or the stored name.
-func TestSearchIsCaseInsensitive(t *testing.T) {
+func TestSearchCaseInsensitiveOrgMatch(t *testing.T) {
 	openSearchTestDB(t)
 	ctx := context.Background()
 	if _, err := store.CreateOrganization(ctx, "Acme Corp", "", "", ""); err != nil {
@@ -126,7 +126,7 @@ func TestSearchIsCaseInsensitive(t *testing.T) {
 
 // TestSearchCapsEachCategoryAtTen covers K2: each category returns at most 10
 // results, and exactly 10 when more than 10 match.
-func TestSearchCapsEachCategoryAtTen(t *testing.T) {
+func TestSearchCapsOrganizationsAtTen(t *testing.T) {
 	openSearchTestDB(t)
 	ctx := context.Background()
 	for i := 1; i <= 12; i++ {
