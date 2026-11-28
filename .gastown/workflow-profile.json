@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "generated_at": "2026-11-28T08:22:07Z",
+  "generated_at": "2026-11-28T08:22:11Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
     "layout_root": "accountable",
     "bead_title_contains": "Implement accountable/",
     "unittest_module": "",
-    "qa_verify_command": "",
-    "test_runner": "npm",
+    "qa_verify_command": "cd accountable && go test ./... && npx playwright test",
+    "test_runner": "go",
     "required_files": [
       "accountable/go.mod",
       "accountable/cmd/server/main.go",
@@ -34,20 +34,37 @@
         "title": "foundation",
         "required_files": [
           "accountable/go.mod",
-          "accountable/cmd/server/main.go",
           "accountable/internal/store/schema.go",
           "accountable/internal/store/store.go",
-          "accountable/internal/api/handlers.go"
+          "accountable/internal/api/handlers.go",
+          "accountable/cmd/server/main.go"
         ],
-        "qa_verify_command": "cd accountable && go build ./...",
-        "spec_focus": "foundation\n\nModule (`accountable/go.mod`), schema (`accountable/internal/store/schema.go`), package-level store functions (`accountable/internal/store/store.go`), full HTTP API for Organizations + Contacts (list/create/update/delete, including `PUT /api/organizations/{id}` and `PUT /api/contacts/{id}` in `accountable/internal/api/handlers.go`), and server (`accountable/cmd/server/main.go`) serving `/` and `/static/{file}` (verify: `cd accountable && go mod tidy && go test ./...`)"
+        "qa_verify_command": "cd accountable && go mod tidy && go test ./...",
+        "spec_focus": "foundation",
+        "file_dependencies": {
+          "accountable/cmd/server/main.go": [
+            "accountable/internal/api/handlers.go"
+          ],
+          "accountable/internal/api/handlers.go": [
+            "accountable/internal/store/store.go"
+          ],
+          "accountable/internal/store/store.go": [
+            "accountable/internal/store/schema.go"
+          ]
+        }
       },
       {
         "id": "full-api",
         "title": "full-api",
-        "required_files": [],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
-        "spec_focus": "full-api\n\nComplete CRUD for Deals and Activities in `accountable/internal/api/handlers.go`; stage change updates probability per the `UpdateDeal` rule; all API endpoints return correct status codes and JSON (verify: `cd accountable && go test ./...`)"
+        "required_files": [
+          "accountable/internal/api/handlers.go",
+          "accountable/internal/store/store.go"
+        ],
+        "qa_verify_command": "cd accountable && go test ./...",
+        "depends_on": [
+          "foundation"
+        ],
+        "spec_focus": "full-api"
       },
       {
         "id": "core-ui",
@@ -57,22 +74,32 @@
           "accountable/web/app.js",
           "accountable/web/style.css"
         ],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
-        "spec_focus": "core-ui\n\nCore SPA in `accountable/web/index.html`, `accountable/web/app.js`, and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables (list/create/edit/delete), Deals table, and Dashboard summary numbers (verify: `cd accountable && go test ./...`)"
+        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
+        "depends_on": [
+          "full-api"
+        ],
+        "spec_focus": "core-ui"
       },
       {
         "id": "pipeline-activities",
         "title": "pipeline-activities",
-        "required_files": [],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
-        "spec_focus": "pipeline-activities\n\nPipeline board with six columns and drag-and-drop stage changes, create deal from pipeline column, activity logging and follow-up display on Dashboard, late open deals visually highlighted in `accountable/web/index.html`, `accountable/web/app.js`, `accountable/web/style.css` (verify: `cd accountable && go test ./...`)"
+        "required_files": [
+          "accountable/web/index.html",
+          "accountable/web/app.js",
+          "accountable/web/style.css"
+        ],
+        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
+        "depends_on": [
+          "core-ui"
+        ],
+        "spec_focus": "pipeline-activities"
       },
       {
         "id": "hardening-e2e",
         "title": "hardening-e2e",
         "required_files": [
-          "accountable/playwright.config.ts",
           "accountable/package.json",
+          "accountable/playwright.config.ts",
           "accountable/e2e/navigation.spec.ts",
           "accountable/e2e/organizations.spec.ts",
           "accountable/e2e/contacts.spec.ts",
@@ -81,10 +108,14 @@
           "accountable/e2e/activities.spec.ts",
           "accountable/e2e/dashboard.spec.ts"
         ],
-        "qa_verify_command": "cd accountable && npm install --ignore-scripts && npx playwright test",
-        "spec_focus": "hardening-e2e\n\nFull Playwright suite (`accountable/package.json`, `accountable/playwright.config.ts`, `accountable/e2e/navigation.spec.ts`, `accountable/e2e/organizations.spec.ts`, `accountable/e2e/contacts.spec.ts`, `accountable/e2e/deals.spec.ts`, `accountable/e2e/pipeline.spec.ts`, `accountable/e2e/activities.spec.ts`, `accountable/e2e/dashboard.spec.ts`), empty states, error handling, and polish (verify: `cd accountable && go test ./... && npx playwright test`)"
+        "qa_verify_command": "cd accountable && go test ./... && npx playwright test",
+        "depends_on": [
+          "pipeline-activities"
+        ],
+        "spec_focus": "hardening-e2e"
       }
     ],
+    "explicit_delivery_contract": true,
     "active_phase_id": "foundation",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
