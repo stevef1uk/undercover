@@ -148,7 +148,8 @@
       "foundation",
       "full-api",
       "core-ui",
-      "pipeline-activities"
+      "pipeline-activities",
+      "hardening-e2e"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
