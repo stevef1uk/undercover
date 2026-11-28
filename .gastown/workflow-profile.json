@@ -173,6 +173,5 @@
       "docs/specs/testing.md"
     ]
   },
-  "test_plan_reviewed": true,
-  "test_plan_frozen": true
+  "test_plan_reviewed": false
 }
