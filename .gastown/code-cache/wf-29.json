@@ -1,18 +1,26 @@
 {
+  "3:accountable/e2e/harness.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\nimport config from '../playwright.config';\n\ntest('harness config targets http://localhost:8080 and starts the Go server', () =\u003e {\n  expect(config.use?.baseURL).toBe('http://localhost:8080');\n\n  const ws = Array.isArray(config.webServer) ? config.webServer[0] : config.webServer;\n  expect(ws).toBeDefined();\n  expect(ws?.command).toBe('go run ./cmd/server');\n  expect(ws?.url).toBe('http://localhost:8080');\n});",
+    "md5": "ba3508892c2cd407931cab6aebe964b1",
+    "validated": true,
+    "validated_at": "2026-11-28T18:16:47Z",
+    "created_at": "2026-11-28T18:16:47Z",
+    "design_fingerprint": "1c3154a676bcaa70ad151a9a18006468"
+  },
   "3:accountable/package.json": {
     "content": "{\n  \"name\": \"playwright-tests\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Playwright E2E tests\",\n  \"scripts\": {\n    \"test\": \"npx playwright test --project=chromium\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"1.62.1\"\n  }\n}\n",
     "md5": "e30a1da4a947e9ac00e1af486b7236fb",
     "validated": true,
-    "validated_at": "2026-11-28T18:14:37Z",
-    "created_at": "2026-11-28T18:14:37Z",
+    "validated_at": "2026-11-28T18:16:47Z",
+    "created_at": "2026-11-28T18:16:47Z",
     "design_fingerprint": "1c3154a676bcaa70ad151a9a18006468"
   },
   "3:accountable/playwright.config.ts": {
-    "content": "import { defineConfig, devices } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './e2e',\n  timeout: 10000,\n  fullyParallel: true,\n  forbidOnly: !!process.env.CI,\n  retries: 0,\n  workers: process.env.CI ? 1 : undefined,\n  reporter: [['html', { open: 'never' }], ['list']],\n  use: {\n    baseURL: 'http://localhost:8080',\n    trace: 'on-first-retry',\n  },\n  projects: [\n    {\n      name: 'chromium',\n      use: { ...devices['Desktop Chrome'] },\n    },\n  ],\n  webServer: {\n    command: 'go run ./cmd/server',\n    url: 'http://localhost:8080',\n    reuseExistingServer: !process.env.CI,\n    timeout: 120000,\n  },\n});\n",
-    "md5": "1166396169ac1aa770ae039621f33993",
+    "content": "import { defineConfig, devices } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './e2e',\n  timeout: 10000,\n  fullyParallel: true,\n  forbidOnly: !!process.env.CI,\n  retries: 0,\n  workers: process.env.CI ? 1 : undefined,\n  reporter: [['html', { open: 'never' }], ['list']],\n  use: {\n    baseURL: 'http://localhost:8080',\n    trace: 'on-first-retry',\n  },\n  projects: [\n    {\n      name: 'chromium',\n      use: { ...devices['Desktop Chrome'] },\n    },\n  ],\n  webServer: {\n    command: 'go run ./cmd/server',\n    url: 'http://localhost:8080',\n    reuseExistingServer: !process.env.CI,\n    timeout: 120000,\n  },\n});",
+    "md5": "c0b7cdf4cf1312e8ee0e8fceddcb4ede",
     "validated": true,
-    "validated_at": "2026-11-28T18:14:37Z",
-    "created_at": "2026-11-28T18:14:37Z",
+    "validated_at": "2026-11-28T18:16:47Z",
+    "created_at": "2026-11-28T18:16:47Z",
     "design_fingerprint": "1c3154a676bcaa70ad151a9a18006468"
   }
 }
