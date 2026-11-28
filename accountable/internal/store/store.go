@@ -133,7 +133,7 @@ func ListOrganizations(ctx context.Context) ([]Organization, error) {
 
 // CreateOrganization inserts an organization and returns it.
 func CreateOrganization(ctx context.Context, name, website, industry, notes string) (Organization, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
 		return Organization{}, err
 	}
 	d, err := database()
@@ -155,7 +155,7 @@ func CreateOrganization(ctx context.Context, name, website, industry, notes stri
 
 // UpdateOrganization updates the row with id and returns it.
 func UpdateOrganization(ctx context.Context, id int64, name, website, industry, notes string) (Organization, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
 		return Organization{}, err
 	}
 	if err := execOne(ctx,
@@ -221,7 +221,7 @@ func ListContacts(ctx context.Context, status string) ([]Contact, error) {
 
 // CreateContact inserts a contact and returns it. An empty status defaults to "lead".
 func CreateContact(ctx context.Context, name, email, phone, jobTitle string, orgID *int64, status string) (Contact, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
 		return Contact{}, err
 	}
 	if status == "" {
@@ -259,7 +259,7 @@ func DeleteContact(ctx context.Context, id int64) error {
 
 // UpdateContact updates the row with id and returns it.
 func UpdateContact(ctx context.Context, id int64, name, email, phone, jobTitle string, orgID *int64, status string) (Contact, error) {
-	if err := requireText("name", name); err != nil {
+	if err := requireName("name", name); err != nil {
 		return Contact{}, err
 	}
 	if status == "" {
