@@ -64,7 +64,7 @@ Assertions:
 Requirement: Deals and Activities HTTP routes return the SPEC status codes and JSON shapes.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (full-api handler bead; the full-api phase extends the shared handlers_test.go and is completed)
+Bead ID: closed (no separate full-api bead; Deals and Activities route tests extend accountable/internal/api/handlers_test.go, shared with the foundation handler bead, and the full-api phase is completed)
 Phase: full-api
 Scenarios:
 - Deals and Activities list, create, update, delete via httptest
