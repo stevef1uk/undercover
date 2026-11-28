@@ -16,6 +16,45 @@
       "bead_path": "accountable/internal/api/handlers.go",
       "hits": 1,
       "updated_at": "2026-11-28T09:17:30Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in schema.go: internal/store/store.go:362:50: undefined: amountCents",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/store/schema.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:37:11Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in schema.go: internal/store/store.go:461:8: undefined: subject",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/store/schema.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:37:30Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in schema.go: internal/store/store.go:489:8: undefined: subject",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/store/schema.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:37:33Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in store.go: internal/store/store.go:386:50: undefined: amountCents",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/store/store.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:38:05Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: ...(truncated)",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:39:02Z"
     }
   ]
 }

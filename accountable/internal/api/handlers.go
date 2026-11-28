@@ -140,7 +140,9 @@ type crmDealIn struct {
 	OrgID       *int64 `json:"organization_id"`
 	ContactID   *int64 `json:"contact_id"`
 	Stage       string `json:"stage"`
-	AmountCents int64  `json:"amount_cents"`
+	ValueCents  int64  `json:"value_cents"`
+	Probability int    `json:"probability"`
+	Position    int    `json:"position"`
 	CloseDate   string `json:"close_date"`
 }
 
@@ -159,7 +161,7 @@ func createDeal(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	d, err := store.CreateDeal(r.Context(), in.Name, in.OrgID, in.ContactID, in.Stage, in.AmountCents, in.CloseDate)
+	d, err := store.CreateDeal(r.Context(), in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, in.CloseDate)
 	if err != nil {
 		crmErr(w, err)
 		return
@@ -178,7 +180,7 @@ func updateDeal(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.AmountCents, in.CloseDate)
+	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, in.Probability, in.CloseDate, in.Position)
 	if err != nil {
 		crmErr(w, err)
 		return
@@ -200,13 +202,13 @@ func deleteDeal(w http.ResponseWriter, r *http.Request) {
 }
 
 type crmActivityIn struct {
-	Type           string `json:"type"`
-	Subject        string `json:"subject"`
-	Notes          string `json:"notes"`
-	DueDate        string `json:"due_date"`
-	ContactID      *int64 `json:"contact_id"`
-	DealID         *int64 `json:"deal_id"`
-	OrganizationID *int64 `json:"organization_id"`
+	Type        string `json:"type"`
+	Description string `json:"description"`
+	HappenedAt  string `json:"happened_at"`
+	FollowUp    string `json:"follow_up"`
+	Done        bool   `json:"done"`
+	ContactID   *int64 `json:"contact_id"`
+	DealID      *int64 `json:"deal_id"`
 }
 
 func listActivities(w http.ResponseWriter, r *http.Request) {
@@ -224,7 +226,7 @@ func createActivity(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	a, err := store.CreateActivity(r.Context(), in.Type, in.Subject, in.Notes, in.DueDate, in.ContactID, in.DealID, in.OrganizationID)
+	a, err := store.CreateActivity(r.Context(), in.Type, in.ContactID, in.DealID, in.Description, in.HappenedAt, in.FollowUp)
 	if err != nil {
 		crmErr(w, err)
 		return
@@ -243,7 +245,7 @@ func updateActivity(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	a, err := store.UpdateActivity(r.Context(), id, in.Type, in.Subject, in.Notes, in.DueDate, in.ContactID, in.DealID, in.OrganizationID)
+	a, err := store.UpdateActivity(r.Context(), id, in.Type, in.Description, in.HappenedAt, in.FollowUp, in.Done)
 	if err != nil {
 		crmErr(w, err)
 		return

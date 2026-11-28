@@ -34,22 +34,24 @@ type Deal struct {
 	OrganizationID *int64 `json:"organization_id"` // nullable
 	ContactID      *int64 `json:"contact_id"`      // nullable
 	Stage          string `json:"stage"`
-	AmountCents    int64  `json:"amount_cents"`
+	ValueCents     int64  `json:"value_cents"`
+	Probability    int    `json:"probability"`
+	Position       int    `json:"position"`
 	CloseDate      string `json:"close_date"` // YYYY-MM-DD
 	CreatedAt      string `json:"created_at"` // RFC3339 UTC
 }
 
-// Activity is a logged interaction (call, email, meeting, task).
+// Activity is a logged interaction: note, call or email.
 type Activity struct {
-	ID             int64  `json:"id"`
-	Type           string `json:"type"`
-	Subject        string `json:"subject"`
-	Notes          string `json:"notes"`
-	DueDate        string `json:"due_date"` // YYYY-MM-DD
-	ContactID      *int64 `json:"contact_id"`
-	DealID         *int64 `json:"deal_id"`
-	OrganizationID *int64 `json:"organization_id"`
-	CreatedAt      string `json:"created_at"` // RFC3339 UTC
+	ID          int64  `json:"id"`
+	Type        string `json:"type"` // "note" | "call" | "email"
+	Description string `json:"description"`
+	HappenedAt  string `json:"happened_at"` // RFC3339 UTC
+	FollowUp    string `json:"follow_up"`   // YYYY-MM-DD, may be empty
+	Done        bool   `json:"done"`
+	ContactID   *int64 `json:"contact_id"`
+	DealID      *int64 `json:"deal_id"`
+	CreatedAt   string `json:"created_at"` // RFC3339 UTC
 }
 
 // schemaStatements holds all CREATE TABLE DDL. This is the only place DDL lives.
@@ -78,20 +80,22 @@ var schemaStatements = []string{
 		organization_id INTEGER REFERENCES organizations(id) ON DELETE SET NULL,
 		contact_id      INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
 		stage           TEXT NOT NULL DEFAULT '',
-		amount_cents    INTEGER NOT NULL DEFAULT 0,
+		value_cents     INTEGER NOT NULL DEFAULT 0,
+		probability     INTEGER NOT NULL DEFAULT 0,
+		position        INTEGER NOT NULL DEFAULT 0,
 		close_date      TEXT NOT NULL DEFAULT '',
 		created_at      TEXT NOT NULL
 	)`,
 	`CREATE TABLE IF NOT EXISTS activities (
-		id              INTEGER PRIMARY KEY AUTOINCREMENT,
-		type            TEXT NOT NULL,
-		subject         TEXT NOT NULL,
-		notes           TEXT NOT NULL DEFAULT '',
-		due_date        TEXT NOT NULL DEFAULT '',
-		contact_id      INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
-		deal_id         INTEGER REFERENCES deals(id) ON DELETE SET NULL,
-		organization_id INTEGER REFERENCES organizations(id) ON DELETE SET NULL,
-		created_at      TEXT NOT NULL
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		type        TEXT NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		happened_at TEXT NOT NULL,
+		follow_up   TEXT NOT NULL DEFAULT '',
+		done        INTEGER NOT NULL DEFAULT 0,
+		contact_id  INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+		deal_id     INTEGER REFERENCES deals(id) ON DELETE SET NULL,
+		created_at  TEXT NOT NULL
 	)`,
 }
 

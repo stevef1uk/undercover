@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/mattn/go-sqlite3"
 )
 
 // DB is the package-level database handle, set by the entrypoint after InitSchema.
@@ -279,7 +279,17 @@ func ptrID(n sql.NullInt64) *int64 {
 	return &v
 }
 
-const dealSelect = "id, name, organization_id, contact_id, stage, amount_cents, close_date, created_at"
+// stageProbability maps each deal stage to its default probability (percent).
+var stageProbability = map[string]int{
+	"New":         10,
+	"Qualified":   25,
+	"Proposal":    50,
+	"Negotiation": 75,
+	"Won":         100,
+	"Lost":        0,
+}
+
+const dealSelect = "id, name, organization_id, contact_id, stage, value_cents, probability, position, close_date, created_at"
 
 func validateDate(field, s string) error {
 	if s == "" {
@@ -294,7 +304,7 @@ func validateDate(field, s string) error {
 func scanDeal(s rowScanner) (Deal, error) {
 	var dl Deal
 	var orgID, contactID sql.NullInt64
-	err := s.Scan(&dl.ID, &dl.Name, &orgID, &contactID, &dl.Stage, &dl.AmountCents, &dl.CloseDate, &dl.CreatedAt)
+	err := s.Scan(&dl.ID, &dl.Name, &orgID, &contactID, &dl.Stage, &dl.ValueCents, &dl.Probability, &dl.Position, &dl.CloseDate, &dl.CreatedAt)
 	dl.OrganizationID = ptrID(orgID)
 	dl.ContactID = ptrID(contactID)
 	return dl, err
@@ -330,14 +340,16 @@ func ListDeals(ctx context.Context) ([]Deal, error) {
 	return out, rows.Err()
 }
 
-// CreateDeal inserts a deal and returns it. amountCents must be non-negative.
-func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage string, amountCents int64, closeDate string) (Deal, error) {
+// CreateDeal inserts a deal and returns it. valueCents must be non-negative.
+// Probability is derived from the stage.
+func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage string, valueCents int64, closeDate string) (Deal, error) {
 	if err := requireText("name", name); err != nil {
 		return Deal{}, err
 	}
-	if amountCents < 0 {
-		return Deal{}, invalid("amount_cents must be non-negative")
+	if valueCents < 0 {
+		return Deal{}, invalid("value_cents must be non-negative")
 	}
+	probability := stageProbability[stage]
 	if err := validateDate("close_date", closeDate); err != nil {
 		return Deal{}, err
 	}
@@ -346,8 +358,8 @@ func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage
 		return Deal{}, err
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO deals (name, organization_id, contact_id, stage, amount_cents, close_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		name, nullID(orgID), nullID(contactID), stage, amountCents, closeDate, nowRFC3339())
+		`INSERT INTO deals (name, organization_id, contact_id, stage, value_cents, probability, position, close_date, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, nowRFC3339())
 	if err != nil {
 		return Deal{}, err
 	}
@@ -359,19 +371,19 @@ func CreateDeal(ctx context.Context, name string, orgID, contactID *int64, stage
 }
 
 // UpdateDeal updates the row with id and returns it.
-func UpdateDeal(ctx context.Context, id int64, name string, orgID, contactID *int64, stage string, amountCents int64, closeDate string) (Deal, error) {
+func UpdateDeal(ctx context.Context, id int64, name string, orgID, contactID *int64, stage string, valueCents int64, probability int, closeDate string, position int) (Deal, error) {
 	if err := requireText("name", name); err != nil {
 		return Deal{}, err
 	}
-	if amountCents < 0 {
-		return Deal{}, invalid("amount_cents must be non-negative")
+	if valueCents < 0 {
+		return Deal{}, invalid("value_cents must be non-negative")
 	}
 	if err := validateDate("close_date", closeDate); err != nil {
 		return Deal{}, err
 	}
 	if err := execOne(ctx,
-		`UPDATE deals SET name = ?, organization_id = ?, contact_id = ?, stage = ?, amount_cents = ?, close_date = ? WHERE id = ?`,
-		name, nullID(orgID), nullID(contactID), stage, amountCents, closeDate, id); err != nil {
+		`UPDATE deals SET name = ?, organization_id = ?, contact_id = ?, stage = ?, value_cents = ?, probability = ?, close_date = ?, position = ? WHERE id = ?`,
+		name, nullID(orgID), nullID(contactID), stage, valueCents, probability, closeDate, position, id); err != nil {
 		return Deal{}, err
 	}
 	d, err := database()
@@ -386,17 +398,16 @@ func DeleteDeal(ctx context.Context, id int64) error {
 	return execOne(ctx, `DELETE FROM deals WHERE id = ?`, id)
 }
 
-const activitySelect = "id, type, subject, notes, due_date, contact_id, deal_id, organization_id, created_at"
+const activitySelect = "id, type, description, happened_at, follow_up, done, contact_id, deal_id, created_at"
 
-var activityTypes = map[string]bool{"call": true, "email": true, "meeting": true, "task": true}
+var activityTypes = map[string]bool{"note": true, "call": true, "email": true}
 
 func scanActivity(s rowScanner) (Activity, error) {
 	var a Activity
-	var contactID, dealID, orgID sql.NullInt64
-	err := s.Scan(&a.ID, &a.Type, &a.Subject, &a.Notes, &a.DueDate, &contactID, &dealID, &orgID, &a.CreatedAt)
+	var contactID, dealID sql.NullInt64
+	err := s.Scan(&a.ID, &a.Type, &a.Description, &a.HappenedAt, &a.FollowUp, &a.Done, &contactID, &dealID, &a.CreatedAt)
 	a.ContactID = ptrID(contactID)
 	a.DealID = ptrID(dealID)
-	a.OrganizationID = ptrID(orgID)
 	return a, err
 }
 
@@ -431,14 +442,14 @@ func ListActivities(ctx context.Context) ([]Activity, error) {
 }
 
 // CreateActivity inserts an activity and returns it. typ must be call, email, meeting or task.
-func CreateActivity(ctx context.Context, typ, subject, notes, dueDate string, contactID, dealID, orgID *int64) (Activity, error) {
+func CreateActivity(ctx context.Context, typ string, contactID, dealID *int64, description, happenedAt, followUp string) (Activity, error) {
 	if !activityTypes[typ] {
-		return Activity{}, invalid("type must be call, email, meeting or task")
+		return Activity{}, invalid("type must be note, call or email")
 	}
-	if err := requireText("subject", subject); err != nil {
-		return Activity{}, err
+	if happenedAt == "" {
+		happenedAt = nowRFC3339()
 	}
-	if err := validateDate("due_date", dueDate); err != nil {
+	if err := validateDate("follow_up", followUp); err != nil {
 		return Activity{}, err
 	}
 	d, err := database()
@@ -446,8 +457,8 @@ func CreateActivity(ctx context.Context, typ, subject, notes, dueDate string, co
 		return Activity{}, err
 	}
 	res, err := d.ExecContext(ctx,
-		`INSERT INTO activities (type, subject, notes, due_date, contact_id, deal_id, organization_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		typ, subject, notes, dueDate, nullID(contactID), nullID(dealID), nullID(orgID), nowRFC3339())
+		`INSERT INTO activities (type, description, happened_at, follow_up, done, contact_id, deal_id, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`,
+		typ, description, happenedAt, followUp, nullID(contactID), nullID(dealID), nowRFC3339())
 	if err != nil {
 		return Activity{}, err
 	}
@@ -459,19 +470,23 @@ func CreateActivity(ctx context.Context, typ, subject, notes, dueDate string, co
 }
 
 // UpdateActivity updates the row with id and returns it.
-func UpdateActivity(ctx context.Context, id int64, typ, subject, notes, dueDate string, contactID, dealID, orgID *int64) (Activity, error) {
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func UpdateActivity(ctx context.Context, id int64, typ, description, happenedAt, followUp string, done bool) (Activity, error) {
 	if !activityTypes[typ] {
-		return Activity{}, invalid("type must be call, email, meeting or task")
+		return Activity{}, invalid("type must be note, call or email")
 	}
-	if err := requireText("subject", subject); err != nil {
-		return Activity{}, err
-	}
-	if err := validateDate("due_date", dueDate); err != nil {
+	if err := validateDate("follow_up", followUp); err != nil {
 		return Activity{}, err
 	}
 	if err := execOne(ctx,
-		`UPDATE activities SET type = ?, subject = ?, notes = ?, due_date = ?, contact_id = ?, deal_id = ?, organization_id = ? WHERE id = ?`,
-		typ, subject, notes, dueDate, nullID(contactID), nullID(dealID), nullID(orgID), id); err != nil {
+		`UPDATE activities SET type = ?, description = ?, happened_at = ?, follow_up = ?, done = ? WHERE id = ?`,
+		typ, description, happenedAt, followUp, boolInt(done), id); err != nil {
 		return Activity{}, err
 	}
 	d, err := database()

@@ -70,16 +70,16 @@ func TestDealAmountStoredAsInteger(t *testing.T) {
 		t.Fatalf("InitSchema: %v", err)
 	}
 	if _, err := db.Exec(
-		"INSERT INTO deals (name, amount_cents, close_date, created_at) VALUES (?, ?, ?, ?)",
+		"INSERT INTO deals (name, value_cents, close_date, created_at) VALUES (?, ?, ?, ?)",
 		"Big deal", 1250050, "2025-03-31", "2025-01-01T00:00:00Z",
 	); err != nil {
 		t.Fatalf("insert deal: %v", err)
 	}
 	var typ string
-	if err := db.QueryRow("SELECT typeof(amount_cents) FROM deals LIMIT 1").Scan(&typ); err != nil {
+	if err := db.QueryRow("SELECT typeof(value_cents) FROM deals LIMIT 1").Scan(&typ); err != nil {
 		t.Fatalf("typeof query: %v", err)
 	}
 	if typ != "integer" {
-		t.Fatalf("amount_cents type = %q, want integer", typ)
+		t.Fatalf("value_cents type = %q, want integer", typ)
 	}
 }

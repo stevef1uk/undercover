@@ -5,14 +5,14 @@ import (
 	"log"
 	"net/http"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/mattn/go-sqlite3"
 
 	"accountable/internal/api"
 	"accountable/internal/store"
 )
 
 func main() {
-	db, err := sql.Open("sqlite", "accountable.db")
+	db, err := sql.Open("sqlite3", "accountable.db")
 	if err != nil {
 		log.Fatalf("open database: %v", err)
 	}
