@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,6 +101,130 @@ func doRequest(mux *http.ServeMux, method, path, body string) *httptest.Response
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
+}
+
+type searchPayload struct {
+	Organizations []map[string]any `json:"organizations"`
+	Contacts      []map[string]any `json:"contacts"`
+	Deals         []map[string]any `json:"deals"`
+}
+
+// searchGet calls GET /api/search?q=<q>, asserts status 200 and returns the decoded body.
+func searchGet(t *testing.T, mux *http.ServeMux, q string) searchPayload {
+	t.Helper()
+	rec := doRequest(mux, http.MethodGet, "/api/search?q="+url.QueryEscape(q), "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/search?q=%s: status = %d, want 200 (body: %s)", q, rec.Code, rec.Body.String())
+	}
+	var body searchPayload
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode search body: %v (body: %s)", err, rec.Body.String())
+	}
+	return body
+}
+
+// namesOf returns the "name" field of each item in a search category.
+func namesOf(items []map[string]any) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		s, _ := it["name"].(string)
+		out = append(out, s)
+	}
+	return out
+}
+
+// TestSearchMatchesAcrossCategories covers K1: a query matching an organization,
+// a contact and a deal returns each in its own category.
+func TestSearchMatchesAcrossCategories(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+	ctx := context.Background()
+
+	if _, err := store.CreateOrganization(ctx, "Zephyr Corp", "", "", ""); err != nil {
+		t.Fatalf("seed org: %v", err)
+	}
+	if _, err := store.CreateContact(ctx, "Zephyr Person", "p@zephyr.test", "", "", nil, "lead"); err != nil {
+		t.Fatalf("seed contact: %v", err)
+	}
+	if _, err := store.CreateDeal(ctx, "Zephyr Deal", nil, nil, "New", 1000, ""); err != nil {
+		t.Fatalf("seed deal: %v", err)
+	}
+
+	body := searchGet(t, mux, "zephyr")
+	if len(body.Organizations) != 1 || len(body.Contacts) != 1 || len(body.Deals) != 1 {
+		t.Fatalf("category counts = %d/%d/%d, want 1/1/1",
+			len(body.Organizations), len(body.Contacts), len(body.Deals))
+	}
+	if got := namesOf(body.Organizations)[0]; got != "Zephyr Corp" {
+		t.Fatalf("organization name = %q, want %q", got, "Zephyr Corp")
+	}
+	if got := namesOf(body.Contacts)[0]; got != "Zephyr Person" {
+		t.Fatalf("contact name = %q, want %q", got, "Zephyr Person")
+	}
+	if got := namesOf(body.Deals)[0]; got != "Zephyr Deal" {
+		t.Fatalf("deal name = %q, want %q", got, "Zephyr Deal")
+	}
+}
+
+// TestSearchIsCaseInsensitive covers K2: upper and mixed case queries match the same rows.
+func TestSearchIsCaseInsensitive(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	if _, err := store.CreateOrganization(context.Background(), "Acme Widgets", "", "", ""); err != nil {
+		t.Fatalf("seed org: %v", err)
+	}
+	for _, q := range []string{"ACME", "aCmE", "widgets"} {
+		body := searchGet(t, mux, q)
+		if len(body.Organizations) != 1 {
+			t.Fatalf("query %q: organizations = %d, want 1", q, len(body.Organizations))
+		}
+	}
+}
+
+// TestSearchNoMatchReturnsEmptyArrays covers K3: a non-matching query returns 200
+// with three empty, non-null arrays.
+func TestSearchNoMatchReturnsEmptyArrays(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	if _, err := store.CreateOrganization(context.Background(), "Acme Widgets", "", "", ""); err != nil {
+		t.Fatalf("seed org: %v", err)
+	}
+	rec := doRequest(mux, http.MethodGet, "/api/search?q=nomatchxyz", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	for _, key := range []string{"organizations", "contacts", "deals"} {
+		if string(raw[key]) != "[]" {
+			t.Fatalf("%s = %s, want []", key, raw[key])
+		}
+	}
+}
+
+// TestSearchCapsEachCategoryAtTen covers the 10-per-category cap.
+func TestSearchCapsEachCategoryAtTen(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+	ctx := context.Background()
+
+	for i := 0; i < 12; i++ {
+		if _, err := store.CreateOrganization(ctx, fmt.Sprintf("Capco %02d", i), "", "", ""); err != nil {
+			t.Fatalf("seed org %d: %v", i, err)
+		}
+	}
+	body := searchGet(t, mux, "capco")
+	if len(body.Organizations) != 10 {
+		t.Fatalf("organizations = %d, want 10 (cap)", len(body.Organizations))
+	}
 }
 
 // expectedStatus returns 200 when web/<relPath> exists and 404 otherwise.
