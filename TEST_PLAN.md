@@ -6,7 +6,7 @@
 Requirement: U1–U8 — teammate email/password sign-in with salted hashing, opaque session cookie `accountable_session`, logout clears the session, `/api/auth/me` returns 401 without a session, all non-public `/api/*` routes return 401 without a session, `/api/health` is public, four demo teammates are seeded when `users` is empty, `created_by`/`updated_by` are recorded, stage probabilities are 5/20/40/70/100/0.
 Level: unit
 Test file: accountable/internal/auth/auth_test.go
-Bead ID: closed
+Bead ID: crm-oxy
 Phase: auth-and-attribution
 Scenarios:
 - Password hash verifies the correct password and rejects a wrong one; two hashes of the same password differ (salt).
@@ -19,7 +19,7 @@ Assertions:
 
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: closed
+Bead ID: crm-kqr
 Phase: auth-and-attribution
 Scenarios:
 - `UpdateDeal` stores the stage default probability when the stage changes (New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0), ignoring the supplied value.
@@ -50,7 +50,7 @@ Assertions:
 Requirement: K1–K3 and H1–H3 — `GET /api/search?q=` is a case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays; `GET /api/dashboard` returns expected revenue (`round(value_cents*probability/100)` over open deals), won this month, stage totals, overdue and upcoming follow-ups.
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: closed
+Bead ID: crm-kqr
 Phase: search-and-dashboard-api
 Scenarios:
 - Expected revenue excludes Won and Lost deals and rounds half-up on whole numbers.
@@ -62,7 +62,7 @@ Assertions:
 
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
+Bead ID: none — no bead owns accountable/internal/api/handlers_test.go (crm-w9y owns search.go)
 Phase: search-and-dashboard-api
 Scenarios:
 - `GET /api/search?q=` matches case-insensitively across the three categories and returns empty non-null arrays when nothing matches.
@@ -81,13 +81,15 @@ Test file: accountable/e2e/harness.spec.ts
 Bead ID: crm-i1s
 Phase: week1-e2e-harness
 Scenarios:
-- The configured base URL reaches the running server and `GET /api/health` returns 200.
-- The browser opens `/` and renders the app shell with no uncaught console or page errors.
-- The harness spec is listed by `npx playwright test e2e/harness.spec.ts --list`.
+- The configured base URL reaches the running server and `GET /api/health` returns 200 with `{"status":"ok"}`.
+- The browser opens `/` and the app root element is present after load.
+- The browser records zero console or page errors during the load.
+- The `webServer` entry in `playwright.config.ts` runs `go run ./cmd/server` against `http://localhost:8080`.
 Assertions:
-- Health response decodes to `{"status":"ok"}`.
-- The app root element is present after load.
-- Zero console or page errors are recorded.
+- Health response status is 200 and decodes to `{"status":"ok"}`.
+- The app root element is visible after load.
+- Recorded console and page error lists are empty.
+- Config `baseURL` and `webServer.command`/`url` match the contract.
 
 ### week1-e2e
 Requirement: Q1–Q4 and the Week 1 browser flows — sign-in, global search, navigation, CRUD for organizations, contacts, deals and activities, pipeline stage moves, and dashboard numbers. Interactive assertions use real click/type/submit actions followed by DOM or API state checks. Zero uncaught console or page errors in Chromium. Top-bar search debounces within 300 ms.
