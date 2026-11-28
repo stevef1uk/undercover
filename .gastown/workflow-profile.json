@@ -26,7 +26,8 @@
       "accountable/e2e/deals.spec.ts",
       "accountable/e2e/pipeline.spec.ts",
       "accountable/e2e/activities.spec.ts",
-      "accountable/e2e/dashboard.spec.ts"
+      "accountable/e2e/dashboard.spec.ts",
+      "accountable/web/app.test.js"
     ],
     "delivery_phases": [
       {
@@ -72,13 +73,19 @@
         "required_files": [
           "accountable/web/index.html",
           "accountable/web/app.js",
-          "accountable/web/style.css"
+          "accountable/web/style.css",
+          "accountable/web/app.test.js"
         ],
-        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
+        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js && node --test accountable/web/app.test.js",
         "depends_on": [
           "full-api"
         ],
-        "spec_focus": "core-ui"
+        "spec_focus": "core-ui",
+        "file_dependencies": {
+          "accountable/web/app.test.js": [
+            "accountable/web/index.html"
+          ]
+        }
       },
       {
         "id": "pipeline-activities",

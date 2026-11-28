@@ -34,6 +34,7 @@ Runtime launch command (verbatim from SPEC):
 - accountable/web/index.html
 - accountable/web/app.js
 - accountable/web/style.css
+- accountable/web/app.test.js
 - accountable/package.json
 - accountable/playwright.config.ts
 - accountable/e2e/navigation.spec.ts
@@ -135,8 +136,11 @@ delivery_phases:
       - accountable/web/index.html
       - accountable/web/app.js
       - accountable/web/style.css
-    qa_verify_command: 'cd accountable && go test ./... && cd .. && node --check accountable/web/app.js'
+      - accountable/web/app.test.js
+    qa_verify_command: 'cd accountable && go test ./... && cd .. && node --check accountable/web/app.js && node --test accountable/web/app.test.js'
     depends_on: [full-api]
+    file_dependencies:
+      accountable/web/app.test.js: [accountable/web/index.html]
   - id: pipeline-activities
     title: pipeline-activities
     spec_focus: pipeline-activities
@@ -176,7 +180,7 @@ Complete CRUD for Deals and Activities in `accountable/internal/api/handlers.go`
 
 ### core-ui
 
-Core single-page app in `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables with list, create, edit and delete, the Deals table, and Dashboard summary numbers. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
+Companion test `accountable/web/app.test.js` (Node built-in `node --test`) statically asserts the five nav entries and section containers in `accountable/web/index.html`. Core single-page app in `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables with list, create, edit and delete, the Deals table, and Dashboard summary numbers. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js && node --test accountable/web/app.test.js`.
 
 ### pipeline-activities
 
