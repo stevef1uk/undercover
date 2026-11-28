@@ -221,8 +221,7 @@
     var tbody = byId('deals-tbody');
     if (tbody) {
       tbody.innerHTML = state.deals.map(function (d) {
-        var late = CLOSED_STAGES.indexOf(d.stage) === -1 && d.close_date &&
-          String(d.close_date) < new Date().toISOString().slice(0, 10);
+        var late = isLate(d);
         return '<tr' + (late ? ' class="late"' : '') + '>' +
           '<td>' + esc(d.title) + '</td>' +
           '<td>' + esc(orgName(d.organization_id)) + '</td>' +
@@ -265,6 +264,47 @@
     });
   }
 
+  // ---------- Loaders & dashboard ----------
+
+  function loadOrganizations() {
+    return request('GET', API.organizations).then(function (data) {
+      state.organizations = Array.isArray(data) ? data : [];
+      renderOrganizations();
+      renderOrganizationOptions();
+    }).catch(function (err) {
+      setError('organization-error', err.message);
+    });
+  }
+
+  function loadContacts() {
+    var filter = byId('contact-status-filter');
+    var status = filter ? filter.value : '';
+    var url = API.contacts + (status ? '?status=' + encodeURIComponent(status) : '');
+    return request('GET', url).then(function (data) {
+      state.contacts = Array.isArray(data) ? data : [];
+      renderContacts();
+    }).catch(function (err) {
+      setError('contact-error', err.message);
+    });
+  }
+
+  function renderDashboard() {
+    setText('summary-organizations-count', String(state.organizations.length));
+    setText('summary-contacts-count', String(state.contacts.length));
+    var open = state.deals.filter(isOpen);
+    var total = open.reduce(function (sum, d) { return sum + Number(d.value || 0); }, 0);
+    setText('summary-deals-open-count', String(open.length));
+    setText('summary-deals-value', formatMoney(total));
+    var late = state.deals.filter(isLate);
+    var list = byId('dashboard-followups-list');
+    if (list) {
+      list.innerHTML = late.map(function (d) {
+        return '<li>' + esc(d.title) + ' due ' + esc(String(d.expected_close).slice(0, 10)) + '</li>';
+      }).join('');
+    }
+    toggleEmpty('dashboard-followups-empty', late.length === 0);
+  }
+
   // ---------- Wiring ----------
 
   function loadAll() {
@@ -273,8 +313,8 @@
 
   function bindEvents() {
     document.addEventListener('click', function (event) {
-      var nav = event.target.closest ? event.target.closest('[data-section]') : null;
-      if (nav && nav.tagName === 'A') {
+      var nav = event.target.closest ? event.target.closest('.nav-item[data-section]') : null;
+      if (nav) {
         event.preventDefault();
         showSection(nav.getAttribute('data-section'));
         return;
@@ -283,7 +323,8 @@
       if (!btn) return;
       var action = btn.getAttribute('data-action');
       var id = btn.getAttribute('data-id');
-      if (action === 'delete-organization') deleteOrganization(id);
+      if (action === 'edit-org') startEditOrganization(id);
+      else if (action === 'delete-org') deleteOrganization(id);
       else if (action === 'delete-contact') deleteContact(id);
       else if (action === 'delete-deal') deleteDeal(id);
     });

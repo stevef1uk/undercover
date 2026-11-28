@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in handlers.go: internal/api/handlers.go:183:15: undefined: currentDealStage",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/api/handlers.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:51:45Z"
-    },
-    {
-      "stack": "go",
       "rule": "Test review lesson: Root cause: Test case `TestListActivitiesNewestFirst` requires activities to be ordered by `happened_at` (newest firs...",
       "source": "qa_rework",
       "hits": 1,
@@ -58,6 +50,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T11:37:42Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 \\u0026 2: renderDashboard is referenced in 5 call sites (loadAll, submitContact, deleteContact, submitDeal...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T11:40:24Z"
     }
   ]
 }
