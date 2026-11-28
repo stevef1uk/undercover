@@ -152,11 +152,12 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "week1-e2e-harness",
+    "active_phase_id": "week1-e2e",
     "completed_phase_ids": [
       "auth-and-attribution",
       "search-and-dashboard-api",
-      "week1-ui"
+      "week1-ui",
+      "week1-e2e-harness"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
