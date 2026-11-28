@@ -62,7 +62,7 @@ Assertions:
 
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: none — no bead owns accountable/internal/api/handlers_test.go (crm-w9y owns search.go)
+Bead ID: closed
 Phase: search-and-dashboard-api
 Scenarios:
 - `GET /api/search?q=` matches case-insensitively across the three categories and returns empty non-null arrays when nothing matches.
@@ -129,4 +129,88 @@ Scenarios:
 Assertions:
 - Each nav control is found by role and its section becomes visible after a real click.
 - The active nav item carries the active state.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/organizations.spec.ts
+Bead ID: crm-3ce
+Phase: week1-e2e
+Scenarios:
+- Creating an organization via the form shows it in the table.
+- Editing its name updates the row; deleting it removes the row.
+- Deleting the last organization shows the empty state.
+Assertions:
+- Real `fill` and `click` on the create form; the new row is visible by text.
+- The edited name replaces the old name in the table after save.
+- The deleted row is absent and the empty-state text is visible.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/contacts.spec.ts
+Bead ID: crm-ce2
+Phase: week1-e2e
+Scenarios:
+- Each status filter (All, Lead, Qualified, Customer) shows only the matching subset.
+- A contact created as Lead appears under Lead and All; changing its status moves it out of Lead.
+- Deleting a contact removes it from every filter.
+Assertions:
+- Real `click` on each filter control; visible rows match the expected status.
+- After a status change via the UI, the contact is absent from the Lead filter and present under its new status.
+- The deleted contact's name is absent under All, Lead, Qualified and Customer.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/deals.spec.ts
+Bead ID: crm-yi8
+Phase: week1-e2e
+Scenarios:
+- A deal with value 12000 is created and shows "$12,000".
+- Changing the stage to Proposal shows 40% regardless of the typed probability.
+- An open deal past its close date carries the late highlight class.
+Assertions:
+- Real `fill` and `click` on the deal form; the formatted value text is visible.
+- The probability shown after the stage change is 40.
+- The late deal row carries the late highlight class in the DOM.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/pipeline.spec.ts
+Bead ID: crm-u4r
+Phase: week1-e2e
+Scenarios:
+- The six stage columns (New, Qualified, Proposal, Negotiation, Won, Lost) are visible by name.
+- A seeded deal card appears in its stage column.
+- Moving the card to Negotiation updates the stage reported by the deal list route.
+Assertions:
+- Each column heading is found by role or text after a real click on the Pipeline nav item.
+- The seeded deal text is inside its stage column in the DOM.
+- After the stage-change action, GET `/api/deals` reports stage Negotiation for that deal.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/activities.spec.ts
+Bead ID: crm-48q
+Phase: week1-e2e
+Scenarios:
+- A note logged against a contact appears in that contact's timeline.
+- Its follow-up appears in the Dashboard upcoming list.
+- Marking it done removes it from the open follow-up list.
+Assertions:
+- Real `fill` and `click` on the activity form; the note text appears in the contact timeline.
+- The follow-up item is visible in the Dashboard upcoming list after navigation.
+- After the done toggle, the item is absent from the open follow-up list and GET `/api/activities` reports done=true.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/dashboard.spec.ts
+Bead ID: crm-vnm
+Phase: week1-e2e
+Scenarios:
+- The Dashboard shows pipeline value, open deal count, follow-ups and recent activity.
+- Creating an open deal changes the pipeline value and open count.
+- Creating an activity with a follow-up increases the upcoming count.
+Assertions:
+- KPI values in the DOM equal the values returned by GET `/api/dashboard`.
+- Expected revenue equals round(value_cents*probability/100) summed over open deals.
+- After creating an open deal through the UI, the pipeline value and open count increase by the expected amounts.
 - No uncaught console or page errors.
