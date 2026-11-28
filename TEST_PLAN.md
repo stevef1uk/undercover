@@ -1,101 +1,54 @@
-# Test Plan - Accountable (Week 1)
+# Test Plan — Accountable (Week 1)
 
-## Requirements -> tests
+## Requirements → tests
 
 ### auth-and-attribution
-Requirement: Salted password hashing, opaque session cookies, auth routes, auth guard and health endpoint (U1-U8).
-Level: unit
-Test file: accountable/internal/auth/auth_test.go
+Requirement: U1–U8 teammate login/logout/me, auth guard on protected /api routes, public /api/health, created_by/updated_by attribution, initials derivation, stage probabilities 5/20/40/70/100/0.
+Level: unit (auth.go hashing, initials, session token); integration (handlers via httptest, store via temp SQLite)
+Test file: accountable/internal/auth/auth_test.go; accountable/internal/api/handlers_test.go; accountable/internal/store/store_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- Correct password verifies; wrong password is rejected.
-- Two hashes of the same password differ (salted).
-- Login returns 200 with session cookie; bad credentials return 401 with the SPEC error body.
-- Unauthenticated organizations list returns 401; health returns 200 with status ok.
+- Login with alex@accountable.local / password123 returns 200 with id, email, name, initials and sets accountable_session
+- Wrong password or unknown email returns 401 {"error":"invalid email or password"}
+- Logout returns 204 and deletes the session row
+- /api/auth/me returns 200 with a valid cookie, 401 without
+- Protected routes return 401 without a session; /api/health stays public
+- Create and update set created_by/updated_by; update preserves created_by
+- Initials: two-word name, single word, empty name falls back to email
+- UpdateDeal: stage change stores the stage default; unchanged stage stores the supplied probability
 Assertions:
-- VerifyPassword is true for the correct password and false otherwise.
-- Status codes match the SPEC HTTP table; error bodies carry a non-empty error key.
+- Status codes 200/201/204/400/401/404 match the HTTP table
+- Error bodies are JSON with an "error" key
+- Session cookie is HttpOnly and SameSite=Lax
+- Decoded JSON keys and values match; whitespace is ignored
 
 ### search-and-dashboard-api
-Requirement: Case-insensitive substring search (K1) capped at 10 per category with non-null arrays (K2, K3). Organizations match name, industry and website; contacts match name, email and job_title; deals match name and stage.
+Requirement: K1–K3 case-insensitive search capped at 10 per category with non-null arrays; H1–H3 dashboard KPIs with half-up expected revenue, won this month, stage breakdown, overdue/upcoming follow-ups.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (test); implementation beads crm-w9y (search.go, closed) and crm-kqr (store.go)
+Bead ID: pending
 Phase: search-and-dashboard-api
 Scenarios:
-- "acme" matches organization name "Acme Corp" case-insensitively.
-- Query matches organization industry and website substrings.
-- Query matches contact name, email and job_title substrings.
-- Query matches deal name and stage substrings (e.g. "negot" matches stage Negotiation).
-- More than 10 matches in one category returns exactly 10.
-- No matches returns empty arrays, not null.
-- Missing or empty q returns 200 with non-null empty arrays for all three keys.
-- GET /api/search without a session returns 401 with a JSON error body.
+- Substring match on org name/industry/website, contact name/email/job_title, deal name/stage, any case
+- Empty or whitespace-only q returns 200 with three empty non-null arrays
+- More than 10 matches returns exactly 10 per category
+- Expected revenue is round-half-up of value_cents*probability/100 over open deals only
+- Overdue vs upcoming follow-ups split on done=false and follow_up date vs today
 Assertions:
-- Each category holds a JSON array of length at most 10; never null.
-- Each listed field, when queried, returns the seeded record in its category.
-- Empty and no-match responses encode [] for each key.
-- Unauthenticated search returns 401 and a non-empty error key.
-
-### search-and-dashboard-api
-Requirement: Expected revenue (H1): round-half-up of value_cents * probability / 100 summed over deals not in Won or Lost.
-Level: integration
-Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (test); implementation beads crm-kqr (store.go) and crm-hi7 (handlers.go)
-Phase: search-and-dashboard-api
-Scenarios:
-- Seeded open deals (1000 cents at 5%, 333 cents at 40%) return the half-up sum via GET /api/dashboard.
-- Won and Lost deals are excluded.
-- Unauthenticated GET /api/dashboard returns 401.
-Assertions:
-- expected_revenue_cents equals the hand-computed half-up total; response is 200 JSON.
-
-### search-and-dashboard-api
-Requirement: Won this month (H2): sum of value_cents for Won deals with close date in the current calendar month.
-Level: integration
-Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (test); implementation beads crm-kqr and crm-hi7
-Phase: search-and-dashboard-api
-Scenarios:
-- A Won deal closed this month counts; a Won deal closed last month does not.
-Assertions:
-- won_this_month_cents equals the seeded in-month Won value.
-
-### search-and-dashboard-api
-Requirement: Stage breakdown and follow-ups (H3): six stage totals; overdue is done false and follow_up before today; upcoming is done false and follow_up today or later.
-Level: integration
-Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (test); implementation beads crm-kqr and crm-hi7
-Phase: search-and-dashboard-api
-Scenarios:
-- Done activities are excluded from overdue and upcoming.
-- Activity dated today appears in upcoming, not overdue.
-Assertions:
-- stage_breakdown has six entries; overdue and upcoming lists match seeded rows.
+- Response has keys organizations, contacts, deals, each a JSON array
+- Dashboard numeric fields equal the hand-computed fixture values
 
 ### week1-ui
-Requirement: Static UI shell and Playwright runner configuration for the browser suite (N1-N7, H4-H6 are covered by week1-e2e DOM flows; this phase verifies the shell loads and the runner is wired).
-Level: unit
+Requirement: N1–N7 shell, sign-in, user menu, theme toggle; K4–K6 top-bar search; T1–T6 records and attribution; P1–P6 pipeline board; H4–H6 dashboard, delivered in index.html, app.js, style.css.
+Level: ui (browser-driven checks in the Playwright harness; app.js syntax by node --check)
 Test file: accountable/playwright.config.ts
-Bead ID: pending (no open bead yet; Planner to create)
+Bead ID: crm-hx3 (config); crm-9y5 (index.html); crm-3e1 (app.js); crm-wwu (style.css); crm-eja (package.json)
 Phase: week1-ui
 Scenarios:
-- playwright.config.ts declares testDir pointing at accountable/e2e.
-- webServer or baseURL targets the dev server port 8080.
-- accountable/web/app.js passes node --check (phase qa_verify_command).
+- Config baseURL is http://localhost:8080 and webServer runs the Go server
+- app.js parses under node --check
 Assertions:
-- Config file loads without a syntax error and exposes the e2e testDir and port 8080.
-- node --check accountable/web/app.js exits 0; no unit test file is owned by this phase.
-
-### week1-e2e
-Requirement: Sign-in, search and dashboard flows driven through the browser (Q2, Q4).
-Level: ui
-Test file: accountable/e2e/auth.spec.ts
-Bead ID: pending (no open bead yet; Planner to create)
-Phase: week1-e2e
-Scenarios:
-- Sign in with a real form submit, then reach the dashboard.
-- Type into top-bar search and click a result.
-Assertions:
-- DOM shows the signed-in initials and the search results list after real interactions.
+- Playwright config parses and exposes baseURL and webServer.command
+- node --check exits 0 for web/app.js
+- Behavioral UI flows are asserted in week1-e2e, not here
