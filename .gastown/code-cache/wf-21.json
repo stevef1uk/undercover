@@ -131,40 +131,72 @@
     "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('activities', () =\u003e {\n  test('activities API returns a JSON list', async ({ request }) =\u003e {\n    const res = await request.get('/api/activities');\n    expect(res.status()).toBe(200);\n    const body = await res.json();\n    expect(Array.isArray(body)).toBe(true);\n  });\n});",
     "md5": "b37ea5db03268355eda2fde4e27199e8",
     "validated": true,
-    "validated_at": "2026-11-28T12:00:45Z",
-    "created_at": "2026-11-28T12:00:45Z",
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/e2e/contacts.spec.ts": {
     "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('contacts', () =\u003e {\n  test('creating a contact via the form adds it to the contacts table', async ({ page, request }) =\u003e {\n    const stamp = Date.now();\n    const orgName = `E2E Org ${stamp}`;\n    const name = `E2E Contact ${stamp}`;\n\n    // Seed an organization so the contact form has a real organization to link.\n    const orgRes = await request.post('/api/organizations', { data: { name: orgName } });\n    expect(orgRes.status()).toBe(201);\n\n    await page.goto('/');\n    await page.click('#nav-contacts');\n    await expect(page.locator('#section-contacts')).toHaveClass(/active/);\n\n    // Wait for the organization select to be populated with a real option.\n    await page.waitForFunction(() =\u003e {\n      const sel = document.getElementById('contact-organization-id') as HTMLSelectElement | null;\n      return !!sel \u0026\u0026 Array.from(sel.options).some((o) =\u003e o.value !== '');\n    });\n    await page.selectOption('#contact-organization-id', { index: 1 });\n\n    await page.fill('#contact-name', name);\n    await page.fill('#contact-email', `e2e-${stamp}@example.com`);\n\n    // Wait for the POST to complete so a server-side rejection is reported directly.\n    const [createRes] = await Promise.all([\n      page.waitForResponse((r) =\u003e r.url().endsWith('/api/contacts') \u0026\u0026 r.request().method() === 'POST'),\n      page.click('#contact-submit'),\n    ]);\n    expect(createRes.status(), `POST /api/contacts body: ${await createRes.text()}`).toBe(201);\n\n    await expect(page.locator('#contact-error')).toHaveText('');\n    await expect(page.locator('#contacts-tbody')).toContainText(name);\n    await expect(page.locator('#contacts-empty')).toHaveClass(/hidden/);\n  });\n});",
     "md5": "1232a4a8937c9f35e4657e28e9b90cd0",
     "validated": true,
-    "validated_at": "2026-11-28T12:00:45Z",
-    "created_at": "2026-11-28T12:00:45Z",
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/dashboard.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('dashboard', () =\u003e {\n  test('dashboard organization count matches the organizations API', async ({ page, request }) =\u003e {\n    const stamp = Date.now();\n\n    // Seed an organization so the dashboard has at least one real record to count.\n    const orgRes = await request.post('/api/organizations', { data: { name: `E2E Dash Org ${stamp}` } });\n    expect(orgRes.status()).toBe(201);\n\n    // Other specs run in parallel and may add organizations. The dashboard only\n    // loads data on page load, so reload each poll attempt and compare the\n    // freshly rendered count with the count the API reports at that moment.\n    await expect.poll(async () =\u003e {\n      await page.goto('/');\n      await expect(page.locator('#section-dashboard')).toHaveClass(/active/);\n      const listRes = await request.get('/api/organizations');\n      const orgs = await listRes.json();\n      const expected = String(Array.isArray(orgs) ? orgs.length : -1);\n      await expect(page.locator('#summary-organizations-count')).not.toHaveText('0', { timeout: 1000 }).catch(() =\u003e {});\n      const shown = (await page.textContent('#summary-organizations-count')) || '';\n      return shown.trim() === expected;\n    }, { timeout: 15000, intervals: [250, 500, 1000] }).toBe(true);\n  });\n\n  test('dashboard summary cards render numeric values', async ({ page }) =\u003e {\n    await page.goto('/');\n    await expect(page.locator('#dashboard-summary')).toBeVisible();\n\n    for (const id of ['#summary-organizations-count', '#summary-contacts-count', '#summary-deals-open-count']) {\n      await expect(page.locator(id)).toHaveText(/^\\d+$/);\n    }\n    await expect(page.locator('#summary-deals-value')).toHaveText(/^[\\d,]+\\.\\d{2}$/);\n  });\n});",
+    "md5": "aca413263c6e06936c88c87f00058149",
+    "validated": true,
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/deals.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('deals', () =\u003e {\n  test('creating a deal via the form adds it to the deals table', async ({ page }) =\u003e {\n    const stamp = Date.now();\n    const title = `E2E Deal ${stamp}`;\n\n    await page.goto('/');\n    await page.click('#nav-deals');\n    await expect(page.locator('#section-deals')).toHaveClass(/active/);\n\n    await page.fill('#deal-title', title);\n    await page.fill('#deal-value', '1500');\n    await page.selectOption('#deal-stage', 'prospecting');\n\n    // Wait for the POST so a server-side rejection is reported with its body.\n    const [createRes] = await Promise.all([\n      page.waitForResponse((r) =\u003e r.url().endsWith('/api/deals') \u0026\u0026 r.request().method() === 'POST'),\n      page.click('#deal-submit'),\n    ]);\n    expect(createRes.status(), `POST /api/deals body: ${await createRes.text()}`).toBe(201);\n\n    await expect(page.locator('#deal-error')).toHaveText('');\n    await expect(page.locator('#deals-tbody')).toContainText(title);\n    await expect(page.locator('#deals-empty')).toHaveClass(/hidden/);\n  });\n});",
+    "md5": "9d1d20ed849b39500da0d806c96e575b",
+    "validated": true,
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/e2e/navigation.spec.ts": {
     "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('navigation', () =\u003e {\n  test('clicking nav items switches the visible section', async ({ page }) =\u003e {\n    await page.goto('/');\n    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);\n\n    await page.click('#nav-organizations');\n    await expect(page.locator('#section-organizations')).toHaveClass(/active/);\n    await expect(page.locator('#section-dashboard')).not.toHaveClass(/active/);\n    await expect(page.locator('#nav-organizations')).toHaveClass(/active/);\n\n    await page.click('#nav-contacts');\n    await expect(page.locator('#section-contacts')).toHaveClass(/active/);\n    await expect(page.locator('#section-organizations')).not.toHaveClass(/active/);\n\n    await page.click('#nav-deals');\n    await expect(page.locator('#section-deals')).toHaveClass(/active/);\n\n    await page.click('#nav-pipeline');\n    await expect(page.locator('#section-pipeline')).toHaveClass(/active/);\n    await expect(page.locator('#nav-pipeline')).toHaveClass(/active/);\n\n    await page.click('#nav-dashboard');\n    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);\n    await expect(page.locator('#section-pipeline')).not.toHaveClass(/active/);\n  });\n});",
     "md5": "038e68f69fcec1f3f8f480e81ec5f769",
     "validated": true,
-    "validated_at": "2026-11-28T12:00:45Z",
-    "created_at": "2026-11-28T12:00:45Z",
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/organizations.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\ntest.describe('organizations', () =\u003e {\n  test('creating an organization via the form adds it to the organizations table', async ({ page }) =\u003e {\n    const stamp = Date.now();\n    const name = `E2E Org Form ${stamp}`;\n\n    await page.goto('/');\n    await page.click('#nav-organizations');\n    await expect(page.locator('#section-organizations')).toHaveClass(/active/);\n\n    await page.fill('#organization-name', name);\n    await page.fill('#organization-industry', 'Software');\n    await page.fill('#organization-website', `https://e2e-${stamp}.example.com`);\n\n    // Wait for the POST so a server-side rejection is reported with its body.\n    const [createRes] = await Promise.all([\n      page.waitForResponse((r) =\u003e r.url().endsWith('/api/organizations') \u0026\u0026 r.request().method() === 'POST'),\n      page.click('#organization-submit'),\n    ]);\n    expect(createRes.status(), `POST /api/organizations body: ${await createRes.text()}`).toBe(201);\n\n    await expect(page.locator('#organization-error')).toHaveText('');\n    await expect(page.locator('#organizations-tbody')).toContainText(name);\n    await expect(page.locator('#organizations-empty')).toHaveClass(/hidden/);\n  });\n});",
+    "md5": "27c84caa6a85f9650a2c2643a5411850",
+    "validated": true,
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
+    "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
+  },
+  "4:accountable/e2e/pipeline.spec.ts": {
+    "content": "import { test, expect } from '@playwright/test';\n\nconst STAGE_COLUMNS = [\n  '#pipeline-prospecting',\n  '#pipeline-qualification',\n  '#pipeline-proposal',\n  '#pipeline-negotiation',\n  '#pipeline-won',\n  '#pipeline-lost',\n];\n\ntest.describe('pipeline', () =\u003e {\n  test('pipeline section shows six stage columns', async ({ page }) =\u003e {\n    await page.goto('/');\n    await page.click('#nav-pipeline');\n    await expect(page.locator('#section-pipeline')).toHaveClass(/active/);\n    await expect(page.locator('#pipeline-board')).toBeVisible();\n\n    for (const id of STAGE_COLUMNS) {\n      await expect(page.locator(id)).toBeVisible();\n    }\n  });\n\n  test('a deal created with a stage is returned by GET /api/deals with that stage', async ({ request }) =\u003e {\n    const stamp = Date.now();\n    const name = `E2E Pipeline Deal ${stamp}`;\n\n    // The API stage vocabulary is the SPEC pipeline (New, Qualified, Proposal, Negotiation, Won, Lost).\n    const createRes = await request.post('/api/deals', {\n      data: { name, stage: 'Proposal', value_cents: 250000 },\n    });\n    expect(createRes.status(), `POST /api/deals body: ${await createRes.text()}`).toBe(201);\n\n    const listRes = await request.get('/api/deals');\n    expect(listRes.status()).toBe(200);\n    const deals = await listRes.json();\n    const created = deals.find((d: { name: string }) =\u003e d.name === name);\n    expect(created).toBeDefined();\n    expect(created.stage).toBe('Proposal');\n  });\n});",
+    "md5": "4e547511f5b3a40a26a52dabfdb10d2a",
+    "validated": true,
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/package.json": {
     "content": "{\n  \"name\": \"playwright-tests\",\n  \"version\": \"1.0.0\",\n  \"description\": \"Playwright E2E tests\",\n  \"scripts\": {\n    \"test\": \"npx playwright test --project=chromium\"\n  },\n  \"devDependencies\": {\n    \"@playwright/test\": \"1.62.1\"\n  }\n}\n",
     "md5": "e30a1da4a947e9ac00e1af486b7236fb",
     "validated": true,
-    "validated_at": "2026-11-28T12:00:45Z",
-    "created_at": "2026-11-28T12:00:45Z",
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/playwright.config.ts": {
     "content": "import { defineConfig, devices } from '@playwright/test';\n\nexport default defineConfig({\n  testDir: './e2e',\n  timeout: 10000,\n  fullyParallel: true,\n  forbidOnly: !!process.env.CI,\n  retries: 0,\n  workers: process.env.CI ? 1 : undefined,\n  reporter: [['html', { open: 'never' }], ['list']],\n  use: {\n    baseURL: 'http://localhost:8080',\n    trace: 'on-first-retry',\n  },\n  projects: [\n    {\n      name: 'chromium',\n      use: { ...devices['Desktop Chrome'] },\n    },\n  ],\n  webServer: {\n    command: 'go run ./cmd/server',\n    url: 'http://localhost:8080',\n    reuseExistingServer: !process.env.CI,\n    timeout: 120000,\n  },\n});\n",
     "md5": "1166396169ac1aa770ae039621f33993",
     "validated": true,
-    "validated_at": "2026-11-28T12:00:45Z",
-    "created_at": "2026-11-28T12:00:45Z",
+    "validated_at": "2026-11-28T12:04:49Z",
+    "created_at": "2026-11-28T12:04:49Z",
     "design_fingerprint": "74c31669fcc9f806323d18ba9c6d9b7a"
   },
   "4:accountable/web/app.js": {
