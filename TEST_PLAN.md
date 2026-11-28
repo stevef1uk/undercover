@@ -1,98 +1,115 @@
-# Test Plan — accountable CRM
+# Test Plan — Accountable (Week 1)
 
 ## Requirements → tests
 
-Setup-only phases core-ui and pipeline-activities have no test-file rows. Their verification is their qa_verify_command (go test, node --check, grep contract). Browser behaviour for their UI is owned by hardening-e2e. The core-ui implementation beads recorded in plan.md are crm-aw2 (accountable/web/index.html), crm-wj0 (accountable/web/app.js) and crm-3km (accountable/web/style.css). crm-wj0 must be reopened and completed because app.js fails `node --check` at line 172.
+### auth-and-attribution
+Requirement: Teammate sign-in with salted password hashing, opaque session cookies, /api/auth/* routes, auth guard on other /api/* routes, public /api/health, four seeded teammates, created_by/updated_by attribution, and stage probabilities 5/20/40/70/100/0 (SPEC U1–U8).
+Level: unit
+Test file: accountable/internal/auth/auth_test.go
+Bead ID: crm-6h4
+Phase: auth-and-attribution
+Scenarios:
+- A correct password verifies; a wrong password is rejected.
+- Two hashes of the same password differ (salt applied).
+- Two sessions for one user receive different random tokens, not user IDs.
+- Initials: "Alex Rivera" gives AR, "Sam" gives S, empty name with "pat@x.com" gives P.
+- UserFromContext returns false on a context with no user.
+Assertions:
+- Verify and hash functions return the expected result for each case.
+- Session tokens are non-empty and differ between sessions.
+- Initials match the expected strings exactly.
 
-### foundation
-Requirement: Organizations and Contacts store validation and CRUD per SPEC Store API and validation rules.
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: crm-lcc (closed; implements accountable/internal/store/store_test.go)
-Phase: foundation
+Bead ID: crm-45o
+Phase: auth-and-attribution
 Scenarios:
-- Create organization then list returns the record
-- Empty organization name and 201-character name are rejected
-- Contact with invalid status is rejected; lead, qualified, customer are accepted
-- ListContacts with empty status returns all contacts
-- Delete then list omits the record
-- DeleteOrganization removes the record; deleting an unknown id returns a not-found error
-- DeleteContact removes the record; deleting an unknown id returns a not-found error
-- Organization name of exactly 200 runes is accepted; 201 runes is rejected
+- Invalid name length, stage, status, negative valueCents, probability outside 0-100, and activity type are each rejected.
+- Moving a deal to Won stores 100; moving it to Lost stores 0.
+- Updating a deal without a stage change keeps the supplied probability.
+- InitSchema run twice on the same file returns nil both times.
+- Each test uses its own temporary SQLite file.
 Assertions:
-- Returned errors carry a non-empty message naming the field
-- Created record fields match inputs; ID is non-zero
+- Each invalid input returns a non-nil error.
+- Stored probability equals the stage default after a stage change.
+- Stored probability equals the supplied value when the stage is unchanged.
+- users and sessions exist, and entity tables have created_by and updated_by, checked via sqlite metadata.
 
-Requirement: Organizations and Contacts HTTP routes return 201, 200, 204, 400 or 404 with error JSON bodies per the SPEC HTTP table.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (foundation-phase handler bead for accountable/internal/api/handlers.go; the ID is not shown in the bd list output and is not recorded in plan.md, so the Planner must record it before acceptance)
-Phase: foundation
+Bead ID: crm-5za
+Phase: auth-and-attribution
 Scenarios:
-- Organizations and Contacts CRUD via httptest on a temporary SQLite DB initialised by InitSchema
-- POST with invalid body returns 400; PUT and DELETE on unknown id return 404
-- DELETE success returns 204 with no body
-- POST /api/organizations with empty name returns 400 with an error key
-- POST /api/contacts with invalid status returns 400 with an error key
-- PUT /api/organizations/{id} on unknown id returns 404
-- PUT /api/contacts/{id} on unknown id returns 404
-- DELETE /api/organizations/{id} and /api/contacts/{id} on unknown id return 404
-- GET /api/contacts?status=lead returns only lead contacts
+- Login with valid credentials returns 200 with id, email, name, initials and sets accountable_session; wrong credentials return 401 with the error body.
+- Logout returns 204 and clears the cookie.
+- Unauthenticated /api/contacts returns 401; /api/health returns 200 {"status":"ok"}.
+- Create returns 201, validation failure returns 400, unknown id returns 404, delete returns 204.
+- Static serving returns 404 for missing files and rejects paths containing "..".
+- Created and updated records carry the caller's teammate ID in created_by and updated_by.
 Assertions:
-- Status codes match the SPEC HTTP table exactly
-- Error responses decode as an object with an error key
-- DELETE 204 response has an empty body
+- Status codes match the SPEC HTTP table exactly.
+- Decoded JSON keys and values match; error bodies are {"error":"..."}.
+- Cookie name and clearing behaviour are asserted from response headers.
 
-Requirement: Static serving returns 200 for the root page and for files under web, 404 for missing files, and rejects paths containing two dots.
+### search-and-dashboard-api
+Requirement: GET /api/search?q= returns case-insensitive substring matches capped at 10 per category with non-null arrays; GET /api/dashboard returns expected revenue, won this month, stage totals and overdue/upcoming follow-ups (SPEC K1–K3, H1–H3).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (same foundation-phase handler bead as the row above)
-Phase: foundation
+Bead ID: pending (search-and-dashboard-api beads not yet created)
+Phase: search-and-dashboard-api
 Scenarios:
-- Root page request returns 200 with index.html
-- Static request for a missing file returns 404
-- Path containing two dots is rejected
+- A matching substring returns matches in organizations, contacts and deals.
+- No matches returns empty non-null arrays.
+- More than 10 matches in one category are capped at 10.
+- Expected revenue equals the sum of round(value_cents * probability / 100) over open deals, rounding half-up.
+- Won-this-month and follow-up counts respect the done flag and date boundaries.
 Assertions:
-- Status codes match SPEC; rejected path never returns file contents
+- GET /api/search returns 200 with keys organizations, contacts and deals, each an array and never null.
+- Array lengths are at most 10.
+- Dashboard numeric fields equal values computed from seeded fixtures.
 
-### full-api
-Requirement: Deals and Activities store CRUD; UpdateDeal sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) on stage change and stores the supplied value when the stage is unchanged.
-Level: unit
-Test file: accountable/internal/store/store_test.go
-Bead ID: crm-jii (closed; implements accountable/internal/store/store.go, the unit under test)
-Phase: full-api
-Scenarios:
-- CreateDeal defaults stage to New with probability 10
-- UpdateDeal to each stage sets the stage default: Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0, New 10
-- UpdateDeal with changed stage overrides probability with the stage default
-- UpdateDeal with unchanged stage stores the supplied probability
-- Negative deal value, probability outside 0-100, invalid stage are rejected
-- Activity type outside note, call, email and empty description are rejected
-Assertions:
-- Stored probability equals the stage table value after a stage change
-- Validation errors name the offending field
-
-Requirement: Deals and Activities HTTP routes return the SPEC status codes and JSON shapes.
+### week1-e2e-harness
+Requirement: Playwright runs against http://localhost:8080 and starts the Go server through its webServer entry (SPEC Q4).
 Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed (full-api phase is completed; its route tests extend the shared handlers_test.go owned by the foundation handler bead)
-Phase: full-api
+Test file: accountable/e2e/auth.spec.ts
+Bead ID: pending (week1-e2e-harness beads not yet created)
+Phase: week1-e2e-harness
 Scenarios:
-- Deals and Activities list, create, update, delete via httptest
-- POST deals returns 201; PUT with bad stage returns 400; unknown id returns 404
-- Activities list filters by contact_id and deal_id
+- The Playwright run starts the server via webServer and reaches baseURL.
 Assertions:
-- Status codes and JSON shapes match the SPEC HTTP table
-- Filtered activity list contains only matching rows
+- Requests to http://localhost:8080 reach the running server.
+- npx playwright --version exits 0 after npm install --ignore-scripts.
 
-### hardening-e2e
-Requirement: Playwright navigation spec against the live server on port 8080 covers all five nav items and the active nav marker.
+### week1-e2e
+Requirement: Chromium Playwright E2E covers sign-in, search, navigation, CRUD, pipeline, activities and dashboard with real click/type actions and DOM or API state checks, and no uncaught console errors (SPEC Q1–Q4, N1–N7, K4–K6, T1–T6, P1–P6, H4–H6).
+Level: ui
+Test file: accountable/e2e/auth.spec.ts
+Bead ID: pending (week1-e2e beads not yet created)
+Phase: week1-e2e
+Scenarios:
+- Sign in with a seeded teammate, sign out via the user menu, and a wrong password shows an error.
+Assertions:
+- After submitting the sign-in form, the initials menu is visible in the DOM.
+- The wrong-password error message appears in the DOM.
+- No uncaught console or page errors.
+
+Level: ui
+Test file: accountable/e2e/search.spec.ts
+Bead ID: pending (week1-e2e beads not yet created)
+Phase: week1-e2e
+Scenarios:
+- Typing in the top-bar search returns matching organizations, contacts and deals after the 300ms debounce.
+- Selecting a result navigates to its section.
+Assertions:
+- Result rows appear in the DOM after typing.
+- The search request is issued once per debounce window, not once per keystroke.
+
 Level: ui
 Test file: accountable/e2e/navigation.spec.ts
-Bead ID: crm-03t (closed; implements accountable/e2e/navigation.spec.ts)
-Phase: hardening-e2e
+Bead ID: pending (week1-e2e beads not yet created)
+Phase: week1-e2e
 Scenarios:
-- All five nav items visible; clicking each shows its section and marks it active
+- All five nav items are visible; each switches the visible section and marks itself active.
 Assertions:
-- Section visibility changes after a real click
-- Active nav item carries an active marker
+- Exactly one section is visible after each click.
+- The clicked nav item carries the active state.
