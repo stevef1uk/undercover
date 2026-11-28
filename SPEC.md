@@ -1,19 +1,22 @@
-Accountable CRM – MVP spec (pipeline-friendly)
+# Accountable CRM – MVP spec (pipeline-friendly)
 
-Goal
+## Goal
 
 A single-user sales CRM: manage organizations, contacts, deals, and activities, with a simple pipeline board.
 
 Success for the automated pipeline means:
 
+```bash
 cd accountable && go mod tidy && go test ./...
+```
 
-passes, the server starts cleanly, and the full Playwright suite (npx playwright test) verifies every major UI section and user flow end-to-end.
+passes, the server starts cleanly, and the full Playwright suite (`npx playwright test`) verifies every major UI section and user flow end-to-end.
 
 Keep implementations small and literal. Prefer the exact names and shapes below over extra abstractions.
 
-Layout (implement beads only)
+## Layout (Create only these files)
 
+```
 accountable/
 ├── go.mod
 ├── cmd/server/main.go
@@ -34,84 +37,91 @@ accountable/
     ├── pipeline.spec.ts
     ├── activities.spec.ts
     └── dashboard.spec.ts
+```
 
-Module
+## Module
 
+```go
 module accountable
 
 go 1.22
 
 require github.com/mattn/go-sqlite3 v1.14.22
+```
 
-(go mod tidy may adjust the sqlite driver version.)
+(`go mod tidy` may adjust the sqlite driver version.)
 
-Data model
+## Data model
 
-All structs and CREATE TABLE statements live in schema.go only.
+All structs and `CREATE TABLE` statements live in `internal/store/schema.go` only.
 
+```go
 type Organization struct {
-    ID        int64  json:"id"
-    Name      string json:"name"
-    Website   string json:"website"
-    Industry  string json:"industry"
-    Notes     string json:"notes"
-    CreatedAt string json:"created_at" // RFC3339 UTC
+    ID        int64  `json:"id"`
+    Name      string `json:"name"`
+    Website   string `json:"website"`
+    Industry  string `json:"industry"`
+    Notes     string `json:"notes"`
+    CreatedAt string `json:"created_at"` // RFC3339 UTC
 }
 
 type Contact struct {
-    ID             int64  json:"id"
-    Name           string json:"name"
-    Email          string json:"email"
-    Phone          string json:"phone"
-    JobTitle       string json:"job_title"
-    OrganizationID *int64 json:"organization_id" // nullable
-    Status         string json:"status"          // "lead" | "qualified" | "customer"
-    CreatedAt      string json:"created_at"
+    ID             int64  `json:"id"`
+    Name           string `json:"name"`
+    Email          string `json:"email"`
+    Phone          string `json:"phone"`
+    JobTitle       string `json:"job_title"`
+    OrganizationID *int64 `json:"organization_id"` // nullable
+    Status         string `json:"status"`          // "lead" | "qualified" | "customer"
+    CreatedAt      string `json:"created_at"`
 }
 
 type Deal struct {
-    ID             int64   json:"id"
-    Name           string  json:"name"
-    OrganizationID *int64  json:"organization_id"
-    ContactID      *int64  json:"contact_id"
-    Stage          string  json:"stage"           // "New"|"Qualified"|"Proposal"|"Negotiation"|"Won"|"Lost"
-    ValueCents     int64   json:"value_cents"     // non-negative
-    Probability    int     json:"probability"     // 0-100
-    CloseDate      string  json:"close_date"      // YYYY-MM-DD or empty
-    Position       int     json:"position"        // order within stage
-    CreatedAt      string  json:"created_at"
+    ID             int64  `json:"id"`
+    Name           string `json:"name"`
+    OrganizationID *int64 `json:"organization_id"`
+    ContactID      *int64 `json:"contact_id"`
+    Stage          string `json:"stage"`       // "New"|"Qualified"|"Proposal"|"Negotiation"|"Won"|"Lost"
+    ValueCents     int64  `json:"value_cents"` // non-negative
+    Probability    int    `json:"probability"` // 0-100
+    CloseDate      string `json:"close_date"`  // YYYY-MM-DD or empty
+    Position       int    `json:"position"`    // order within stage
+    CreatedAt      string `json:"created_at"`
 }
 
 type Activity struct {
-    ID          int64  json:"id"
-    Type        string json:"type"         // "note" | "call" | "email"
-    ContactID   *int64 json:"contact_id"
-    DealID      *int64 json:"deal_id"
-    Description string json:"description"
-    HappenedAt  string json:"happened_at"  // RFC3339 UTC
-    FollowUp    string json:"follow_up"    // YYYY-MM-DD or empty
-    Done        bool   json:"done"
-    CreatedAt   string json:"created_at"
+    ID          int64  `json:"id"`
+    Type        string `json:"type"` // "note" | "call" | "email"
+    ContactID   *int64 `json:"contact_id"`
+    DealID      *int64 `json:"deal_id"`
+    Description string `json:"description"`
+    HappenedAt  string `json:"happened_at"` // RFC3339 UTC
+    FollowUp    string `json:"follow_up"`   // YYYY-MM-DD or empty
+    Done        bool   `json:"done"`
+    CreatedAt   string `json:"created_at"`
 }
 
 func InitSchema(db *sql.DB) error
+```
 
-store.go must not contain CREATE TABLE. Call InitSchema from main and any tests.
+`store.go` must not contain `CREATE TABLE`. Call `InitSchema` from `main` and any tests.
 
-Default stage for a new deal is "New".  
+Default stage for a new deal is `"New"`.
 On stage change, set probability to the stage default:
+- `New` → `10`
+- `Qualified` → `25`
+- `Proposal` → `50`
+- `Negotiation` → `75`
+- `Won` → `100`
+- `Lost` → `0`
 
-New → 10  
-Qualified → 25  
-Proposal → 50  
-Negotiation → 75  
-Won → 100  
-Lost → 0  
+In `UpdateDeal`, when the stage changes, `probability` is set to the stage default and the `probability` argument is ignored; when the stage is unchanged, the supplied `probability` is stored.
 
-Store API (internal/store/store.go)
+## Store API (`internal/store/store.go`)
 
-Use package-level functions and a package variable — not a Store struct:
+Use package-level functions and a package variable — not a `Store` struct:
 
+```go
 var DB *sql.DB
 
 // Organizations
@@ -137,162 +147,109 @@ func ListActivities(ctx context.Context, contactID, dealID *int64) ([]Activity, 
 func CreateActivity(ctx context.Context, typ string, contactID, dealID *int64, description, happenedAt, followUp string) (Activity, error)
 func UpdateActivity(ctx context.Context, id int64, typ, description, happenedAt, followUp string, done bool) (Activity, error)
 func DeleteActivity(ctx context.Context, id int64) error
+```
 
 Validation rules (return clear error messages):
-
-Organization name: non-empty, max 200 runes  
-Contact name: non-empty, max 200 runes; status ∈ {lead, qualified, customer}  
-Deal name: non-empty, max 200 runes; stage ∈ the six values; valueCents ≥ 0; probability 0–100  
-Activity type ∈ {note, call, email}; description non-empty  
+- Organization `name`: non-empty, max 200 runes
+- Contact `name`: non-empty, max 200 runes; `status` ∈ `{lead, qualified, customer}`
+- Deal `name`: non-empty, max 200 runes; `stage` ∈ `{New, Qualified, Proposal, Negotiation, Won, Lost}`; `valueCents ≥ 0`; `probability` 0–100
+- Activity `type` ∈ `{note, call, email}`; `description` non-empty
 
 Cascade deletes for linked records is acceptable and preferred for MVP simplicity.
 
-HTTP API (internal/api/handlers.go)
+## HTTP API (`internal/api/handlers.go`)
 
-Register on http.DefaultServeMux from main.
+Register on `http.DefaultServeMux` from `main`.
 
 | Method | Path | Success | Error |
 |--------|------|---------|-------|
-| GET | / | 200, web/index.html | — |
-| GET | /static/{file} | 200, file under web/ | 404 |
-| GET | /api/organizations | 200 JSON array | — |
-| POST | /api/organizations | 201 JSON org | 400 |
-| PUT | /api/organizations/{id} | 200 JSON org | 400/404 |
-| DELETE | /api/organizations/{id} | 204 | 404 |
-| GET | /api/contacts?status= | 200 JSON array | — |
-| POST | /api/contacts | 201 JSON contact | 400 |
-| PUT | /api/contacts/{id} | 200 JSON contact | 400/404 |
-| DELETE | /api/contacts/{id} | 204 | 404 |
-| GET | /api/deals | 200 JSON array | — |
-| POST | /api/deals | 201 JSON deal | 400 |
-| PUT | /api/deals/{id} | 200 JSON deal | 400/404 |
-| DELETE | /api/deals/{id} | 204 | 404 |
-| GET | /api/activities?contact_id=&deal_id= | 200 JSON array | — |
-| POST | /api/activities | 201 JSON activity | 400 |
-| PUT | /api/activities/{id} | 200 JSON activity | 400/404 |
-| DELETE | /api/activities/{id} | 204 | 404 |
+| GET | `/` | 200, `web/index.html` | — |
+| GET | `/static/{file}` | 200, file under `web/` | 404 |
+| GET | `/api/organizations` | 200 JSON array | — |
+| POST | `/api/organizations` | 201 JSON org | 400 |
+| PUT | `/api/organizations/{id}` | 200 JSON org | 400/404 |
+| DELETE | `/api/organizations/{id}` | 204 | 404 |
+| GET | `/api/contacts?status=` | 200 JSON array | — |
+| POST | `/api/contacts` | 201 JSON contact | 400 |
+| PUT | `/api/contacts/{id}` | 200 JSON contact | 400/404 |
+| DELETE | `/api/contacts/{id}` | 204 | 404 |
+| GET | `/api/deals` | 200 JSON array | — |
+| POST | `/api/deals` | 201 JSON deal | 400 |
+| PUT | `/api/deals/{id}` | 200 JSON deal | 400/404 |
+| DELETE | `/api/deals/{id}` | 204 | 404 |
+| GET | `/api/activities?contact_id=&deal_id=` | 200 JSON array | — |
+| POST | `/api/activities` | 201 JSON activity | 400 |
+| PUT | `/api/activities/{id}` | 200 JSON activity | 400/404 |
+| DELETE | `/api/activities/{id}` | 204 | 404 |
 
-Reject static paths containing ...  
-Error bodies: {"error":"..."}.
+Reject static paths containing `..`.
+Error bodies: `{"error":"..."}`.
 
-cmd/server/main.go
+## `cmd/server/main.go`
 
-Open SQLite file accountable.db in the current working directory.  
-InitSchema(db) then store.DB = db.  
-Register handlers and static routes.  
-http.ListenAndServe(":8080", nil) and log listening on :8080.
+- Open SQLite file `accountable.db` in the current working directory.
+- Call `InitSchema(db)` then set `store.DB = db`.
+- Register handlers and static routes.
+- Call `http.ListenAndServe(":8080", nil)` and log `listening on :8080`.
 
-Frontend (web/)
+## Frontend (`web/`)
 
 Single-page application with five clearly navigable sections:
-
-Dashboard  
-   Total open pipeline value  
-   Count of open deals  
-   Upcoming / overdue follow-ups  
-   Recent activities  
-
-Organizations – searchable table + Add / Edit / Delete  
-
-Contacts – status filter (All / Lead / Qualified / Customer) + searchable table + Add / Edit / Delete  
-
-Deals – searchable table showing stage, value (USD), probability, close date; highlight late open deals  
-
-Pipeline – six columns (one per stage). Cards show name + value. Drag-and-drop between columns updates stage via PUT. Ability to create a deal directly into a column.
+- **Dashboard**: Total open pipeline value, count of open deals, upcoming / overdue follow-ups, recent activities
+- **Organizations**: Searchable table + Add / Edit / Delete
+- **Contacts**: Status filter (All / Lead / Qualified / Customer) + searchable table + Add / Edit / Delete
+- **Deals**: Searchable table showing stage, value (USD), probability, close date; highlight late open deals
+- **Pipeline**: Six columns (one per stage). Cards show name + value. Drag-and-drop between columns updates stage via `PUT /api/deals/{id}`. Ability to create a deal directly into a column.
 
 Requirements for the UI:
+- Clear navigation that shows which section is active
+- All primary actions (Add, Edit, Delete, Mark Done, etc.) must be visible and clickable
+- Forms must show validation errors returned by the API
+- Empty states must be visible when lists are empty
 
-Clear navigation that shows which section is active  
-All primary actions (Add, Edit, Delete, Mark Done, etc.) must be visible and clickable  
-Forms must show validation errors returned by the API  
-Empty states must be visible when lists are empty  
-
-Delivery phasing
+## Delivery Phases
 
 Work must be delivered in the following phases. Each phase is independently verifiable.
 
-Phase 1 – Foundation
-Module, schema, InitSchema  
-Package-level store functions for all four entities  
-Basic HTTP API for Organizations + Contacts (list/create/delete)  
-Server starts and serves / and static files  
+1. **foundation** — Module (`accountable/go.mod`), schema (`accountable/internal/store/schema.go`), package-level store functions (`accountable/internal/store/store.go`), full HTTP API for Organizations + Contacts (list/create/update/delete, including `PUT /api/organizations/{id}` and `PUT /api/contacts/{id}` in `accountable/internal/api/handlers.go`), and server (`accountable/cmd/server/main.go`) serving `/` and `/static/{file}` (verify: `cd accountable && go mod tidy && go test ./...`)
+2. **full-api** — Complete CRUD for Deals and Activities in `accountable/internal/api/handlers.go`; stage change updates probability per the `UpdateDeal` rule; all API endpoints return correct status codes and JSON (verify: `cd accountable && go test ./...`)
+3. **core-ui** — Core SPA in `accountable/web/index.html`, `accountable/web/app.js`, and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables (list/create/edit/delete), Deals table, and Dashboard summary numbers (verify: `cd accountable && go test ./...`)
+4. **pipeline-activities** — Pipeline board with six columns and drag-and-drop stage changes, create deal from pipeline column, activity logging and follow-up display on Dashboard, late open deals visually highlighted in `accountable/web/index.html`, `accountable/web/app.js`, `accountable/web/style.css` (verify: `cd accountable && go test ./...`)
+5. **hardening-e2e** — Full Playwright suite (`accountable/package.json`, `accountable/playwright.config.ts`, `accountable/e2e/navigation.spec.ts`, `accountable/e2e/organizations.spec.ts`, `accountable/e2e/contacts.spec.ts`, `accountable/e2e/deals.spec.ts`, `accountable/e2e/pipeline.spec.ts`, `accountable/e2e/activities.spec.ts`, `accountable/e2e/dashboard.spec.ts`), empty states, error handling, and polish (verify: `cd accountable && go test ./... && npx playwright test`)
 
-Phase 2 – Full API
-Complete CRUD for Deals and Activities  
-Stage change correctly updates probability  
-All API endpoints return correct status codes and JSON  
-
-Phase 3 – Core UI
-Navigation between the five sections  
-Organizations and Contacts tables fully working (list, create, edit, delete)  
-Deals table fully working  
-Dashboard shows basic summary numbers  
-
-Phase 4 – Pipeline & Activities
-Pipeline board with six columns and drag-and-drop stage changes  
-Create deal from pipeline column  
-Activity logging and follow-up display on Dashboard  
-Late deals visually highlighted  
-
-Phase 5 – Hardening & E2E
-Full Playwright suite (see below)  
-Empty states, error handling, and basic polish  
-go test ./... green and Playwright suite green  
-
-Playwright end-to-end requirements (mandatory)
+## Playwright End-to-End Requirements (mandatory)
 
 Playwright tests must run against a live server and prove the UI is fully functional.
 
-Required coverage
+### Required coverage
 
 | Spec file | Must verify |
 |-----------|-------------|
-| navigation.spec.ts | All five nav items are visible and switch the correct view. Active state is indicated. |
-| organizations.spec.ts | List is visible; can create, see in list, edit, and delete an organization. Empty state appears after delete. |
-| contacts.spec.ts | Status filter works. Can create/edit/delete contacts. Filter shows correct subset. |
-| deals.spec.ts | Can create/edit/delete deals. Value formatted as currency. Late open deals are visually distinct. |
-| pipeline.spec.ts | All six stage columns visible. Deal cards appear in correct column. Changing stage (via UI) moves the card and updates data. |
-| activities.spec.ts | Can log an activity against a contact or deal. Activity appears in the relevant timeline/list. Follow-up shows on Dashboard. Can mark done. |
-| dashboard.spec.ts | Dashboard loads. Shows pipeline value, open deal count, follow-ups, and recent activity. Numbers update after creating a deal/activity. |
+| `navigation.spec.ts` | All five nav items are visible and switch the correct view. Active state is indicated. |
+| `organizations.spec.ts` | List is visible; can create, see in list, edit, and delete an organization. Empty state appears after delete. |
+| `contacts.spec.ts` | Status filter works. Can create/edit/delete contacts. Filter shows correct subset. |
+| `deals.spec.ts` | Can create/edit/delete deals. Value formatted as currency. Late open deals are visually distinct. |
+| `pipeline.spec.ts` | All six stage columns visible. Deal cards appear in correct column. Changing stage (via UI) moves the card and updates data. |
+| `activities.spec.ts` | Can log an activity against a contact or deal. Activity appears in the relevant timeline/list. Follow-up shows on Dashboard. Can mark done. |
+| `dashboard.spec.ts` | Dashboard loads. Shows pipeline value, open deal count, follow-ups, and recent activity. Numbers update after creating a deal/activity. |
 
-Technical requirements for Playwright
+### Technical requirements for Playwright
 
-playwright.config.ts with baseURL: 'http://localhost:8080'
-Tests start the Go server (or assume it is already running on :8080)
-Use realistic user flows (fill forms, click buttons, assert visible text)
-Prefer getByRole, getByText, getByLabel over brittle CSS selectors
-At least one test must fail if a major section is missing from the DOM
+- `playwright.config.ts` with `baseURL: 'http://localhost:8080'`
+- Tests start the Go server (or assume it is already running on `:8080`)
+- Use realistic user flows (fill forms, click buttons, assert visible text)
+- Prefer `getByRole`, `getByText`, `getByLabel` over brittle CSS selectors
+- At least one test must fail if a major section is missing from the DOM
 
-Definition of Done
+## Definition of Done
 
 The MVP is done only when all of the following are true:
 
-Backend  
-      cd accountable && go test ./...
-      is green.
+1. **Backend**: `cd accountable && go test ./...` is green.
+2. **Server**: `cd accountable && go run ./cmd/server` starts without error and logs `listening on :8080`.
+3. **Playwright E2E (mandatory and comprehensive)**: `cd accountable && npx playwright test` passes with zero failures and covers every item listed in the Playwright requirements table above.
+4. **No critical UI gaps**: Every primary component (nav, tables, forms, pipeline columns, dashboard cards) is visible and interactive when the corresponding data exists (or shows a clear empty state).
 
-Server  
-      cd accountable && go run ./cmd/server
-      starts without error and logs listening on :8080.
-
-Playwright E2E (mandatory and comprehensive)  
-      npx playwright test
-      passes with zero failures and covers every item listed in the Playwright requirements table above.
-
-Manual smoke (recommended final check)  
-   Open http://localhost:8080  
-   Navigate to every section  
-   Create one Organization, one Contact, one Deal  
-   Move the Deal across at least two pipeline stages  
-   Log an Activity with a follow-up  
-   Confirm the Dashboard reflects the new data  
-   Delete the records  
-
-No critical UI gaps  
-   Every primary component (nav, tables, forms, pipeline columns, dashboard cards) is visible and interactive when the corresponding data exists (or shows a clear empty state).
-
-Out of scope
+## Out of scope
 
 Sign-in, multi-user, dark mode, mobile layout, AI features, email/calendar integrations, custom pipeline stages, import/export, multi-currency, tags, custom fields, charts beyond simple numbers.
-
-
