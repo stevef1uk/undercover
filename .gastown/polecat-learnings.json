@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in handlers.go: internal/api/handlers.go:172:24: undefined: store.CreateContact",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/api/handlers.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T08:41:46Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in handlers.go: internal/api/handlers.go:157:38: not enough arguments in call to store.ListContacts",
       "source": "verify_fix",
       "bead_path": "accountable/internal/api/handlers.go",
@@ -63,6 +55,13 @@
       "bead_path": "accountable/internal/api/handlers.go",
       "hits": 1,
       "updated_at": "2026-11-28T09:51:45Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Test review lesson: Root cause: Test case `TestListActivitiesNewestFirst` requires activities to be ordered by `happened_at` (newest firs...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:58:52Z"
     }
   ]
 }

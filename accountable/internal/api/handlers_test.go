@@ -387,7 +387,39 @@ func TestListActivitiesNewestFirst(t *testing.T) {
 	if len(rows) < 2 {
 		t.Fatalf("list length = %d, want at least 2", len(rows))
 	}
-	if d, _ := rows[0]["description"].(string); d != "new" {
-		t.Fatalf("first activity = %q, want newest %q", d, "new")
+	// Collect descriptions and happened_at values in the order the API returned them.
+	descs := make([]string, 0, len(rows))
+	times := make([]string, 0, len(rows))
+	for _, r := range rows {
+		d, _ := r["description"].(string)
+		h, _ := r["happened_at"].(string)
+		descs = append(descs, d)
+		times = append(times, h)
+	}
+
+	// Timestamps must be non-increasing (newest first). All values use the same
+	// RFC3339 UTC format, so lexical comparison matches chronological order.
+	for i := 1; i < len(times); i++ {
+		if times[i-1] < times[i] {
+			t.Fatalf("activities not newest first: happened_at[%d]=%q before happened_at[%d]=%q (descriptions: %v)",
+				i-1, times[i-1], i, times[i], descs)
+		}
+	}
+
+	// Independently of insertion order or ids, the seeded "new" activity must precede "old".
+	idxNew, idxOld := -1, -1
+	for i, d := range descs {
+		switch d {
+		case "new":
+			idxNew = i
+		case "old":
+			idxOld = i
+		}
+	}
+	if idxNew < 0 || idxOld < 0 {
+		t.Fatalf("seeded activities missing from list: descriptions = %v", descs)
+	}
+	if idxNew > idxOld {
+		t.Fatalf("newest activity %q at index %d, after older %q at index %d", "new", idxNew, "old", idxOld)
 	}
 }
