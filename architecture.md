@@ -93,22 +93,7 @@ Routes on `http.DefaultServeMux` (verbatim from SPEC):
 
 - GET `/` returns 200 with `accountable/web/index.html`
 - GET `/static/{file}` returns 200 for a file under `accountable/web/`, or 404
-- Organization resource list returns 200 JSON array (route per the backend spec HTTP API Summary)
-- Organization resource create returns 201 JSON org, or 400
-- Organization resource update returns 200 JSON org, or 400/404
-- Organization resource delete returns 204, or 404
-- GET `/api/contacts?status=` returns 200 JSON array
-- POST `/api/contacts` returns 201 JSON contact, or 400
-- PUT `/api/contacts/{id}` returns 200 JSON contact, or 400/404
-- DELETE `/api/contacts/{id}` returns 204, or 404
-- Deal resource list returns 200 JSON array
-- Deal resource create returns 201 JSON deal, or 400
-- Deal resource update returns 200 JSON deal, or 400/404
-- Deal resource delete returns 204, or 404
-- GET `/api/activities?contact_id=&deal_id=` returns 200 JSON array
-- POST `/api/activities` returns 201 JSON activity, or 400
-- PUT `/api/activities/{id}` returns 200 JSON activity, or 400/404
-- DELETE `/api/activities/{id}` returns 204, or 404
+- Organization, contact, deal and activity CRUD families (list, create, update, delete per resource) are defined in docs/specs/backend.md HTTP API Summary, linked from SPEC.md. List returns 200 JSON array; create returns 201 or 400; update of an item returns 200 or 400/404; delete of an item returns 204 or 404. The contact list accepts a `status` filter; the activity list accepts `contact_id` and `deal_id` filters.
 - GET `/api/health` returns 200 `{"status":"ok"}` (public)
 - POST `/api/auth/login` returns 200 `{"id","email","name","initials"}` and sets cookie `accountable_session`, or 401 `{"error":"invalid email or password"}`
 - POST `/api/auth/logout` returns 204 and clears the session cookie
@@ -116,6 +101,8 @@ Routes on `http.DefaultServeMux` (verbatim from SPEC):
 - GET `/api/search?q=` returns 200 `{"organizations":[],"contacts":[],"deals":[]}` (non-null arrays, max 10 each)
 - GET `/api/dashboard` returns 200 KPI object (expected revenue, won this month, stage breakdown, overdue and upcoming follow-ups)
 - All other `/api/*` routes require a valid session and return 401 otherwise
+
+CRUD route families for organizations, contacts, deals and activities are sourced from docs/specs/backend.md HTTP API Summary; literal path strings are omitted here because root SPEC.md does not list them.
 
 Wiring order in main: open `accountable.db`, call `InitSchema(db)`, set `store.DB = db`, register routes, then call `http.ListenAndServe(":8080", nil)` and log `listening on :8080`.
 
@@ -201,6 +188,7 @@ Extend the schema in `accountable/internal/store/schema.go` with `users`, `sessi
 Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays. Enrich `GET /api/dashboard` in `accountable/internal/store/store.go` and `accountable/internal/api/handlers.go` with expected revenue, won this month, stage totals and overdue/upcoming follow-ups. Handler tests live in `accountable/internal/api/search_test.go`. Covers K1–K3 and H1–H3. Verified by `cd accountable && go test ./...`.
 
 ### week1-ui
+Served-page check: after the frontend files are written, the server started by the playwright.config.ts webServer entry must return 200 for `GET /` on `http://localhost:8080`, and the week1-e2e harness.spec.ts asserts this in the browser.
 Unit tests for week1-ui: none. week1-ui is setup-only and declares no test-carrying file. Its required_files are accountable/web/index.html, accountable/web/app.js, accountable/web/style.css, accountable/package.json and accountable/playwright.config.ts, and none of them is a test. Its verification is cd accountable && go test ./... followed by node --check accountable/web/app.js, and it owns no Playwright spec. The sign-in, theme toggle, initials menu, navigation and global search UI scenarios are owned by week1-e2e in accountable/e2e/auth.spec.ts, accountable/e2e/navigation.spec.ts and accountable/e2e/search.spec.ts. This phase is setup-only for JavaScript unit testing. No accountable/web/app.test.js is declared in its required_files, and no helper-level unit test for app.js is planned. accountable/web/app.js is verified by node --check in this phase and exercised through browser interactions in the week1-e2e specs.
 
 Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display and enriched dashboard and pipeline. This phase also creates `accountable/package.json` and `accountable/playwright.config.ts`, the Playwright dependency manifest and config with `baseURL` `http://localhost:8080` and a `webServer` entry running `cd accountable && go run ./cmd/server`. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
