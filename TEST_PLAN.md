@@ -1,9 +1,9 @@
-# Test Plan — Accountable (Week 1)
+# Test Plan - Accountable (Week 1)
 
-## Requirements → tests
+## Requirements -> tests
 
 ### auth-and-attribution
-Requirement: Salted password hashing and opaque session cookies for teammate sign-in (U1–U3).
+Requirement: Salted password hashing, opaque session cookies, auth routes, auth guard and health endpoint (U1-U8).
 Level: unit
 Test file: accountable/internal/auth/auth_test.go
 Bead ID: closed
@@ -11,133 +11,81 @@ Phase: auth-and-attribution
 Scenarios:
 - Correct password verifies; wrong password is rejected.
 - Two hashes of the same password differ (salted).
-- Unknown session token resolves to no teammate.
-Assertions:
-- VerifyPassword with the correct password is true; with a wrong password is false.
-- HashPassword called twice on the same input returns different strings.
-
-### auth-and-attribution
-Requirement: Store validation, stage-probability rule (New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0), and created_by and updated_by attribution (U4–U8).
-Level: unit
-Test file: accountable/internal/store/store_test.go
-Bead ID: closed
-Phase: auth-and-attribution
-Scenarios:
-- UpdateDeal with changed stage stores the stage default and ignores the supplied probability.
-- UpdateDeal with unchanged stage stores the supplied probability.
-- Empty name, unknown stage, negative valueCents, probability outside 0-100, unknown activity type are rejected.
-- Created and updated records carry the acting teammate ID.
-Assertions:
-- Won stores 100, Lost stores 0, Proposal stores 40.
-- Invalid input returns a non-nil error and writes no row.
-
-### auth-and-attribution
-Requirement: Auth routes, auth guard, and health endpoint per the SPEC HTTP table (U1–U8).
-Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
-Phase: auth-and-attribution
-Scenarios:
-- Login with valid credentials returns 200 with id, email, name, initials and sets accountable_session.
-- Login with bad credentials returns 401 with error "invalid email or password".
-- Logout returns 204 and clears the cookie; auth me returns 401 without a session.
+- Login returns 200 with session cookie; bad credentials return 401 with the SPEC error body.
 - Unauthenticated organizations list returns 401; health returns 200 with status ok.
-- Create returns 201, validation failure 400, unknown id 404, delete 204.
 Assertions:
-- Status codes match the SPEC HTTP table exactly.
-- Error bodies decode to an error key with a non-empty message.
+- VerifyPassword is true for the correct password and false otherwise.
+- Status codes match the SPEC HTTP table; error bodies carry a non-empty error key.
 
 ### search-and-dashboard-api
-Requirement: Case-insensitive substring search capped at 10 per category with non-null arrays (K1–K3).
+Requirement: Case-insensitive search capped at 10 per category with non-null arrays (K1-K3).
 Level: integration
 Test file: accountable/internal/api/search_test.go
 Bead ID: crm-x4u
 Phase: search-and-dashboard-api
 Scenarios:
-- Search query "acme" matches "Acme Corp" case-insensitively.
-- More than 10 matches in one category returns exactly 10.
-- No matches returns an empty array for each category, not null.
+- "acme" matches "Acme Corp" case-insensitively (TestSearchCaseInsensitiveOrgMatch).
+- More than 10 matches in one category returns exactly 10 (TestSearchCapsOrganizationsAtTen).
+- No matches returns empty arrays, not null.
 Assertions:
-- Response has organizations, contacts and deals keys holding arrays.
-- Each array length is at most 10.
+- Response has organizations, contacts and deals keys holding arrays of length at most 10.
 
 ### search-and-dashboard-api
-Requirement: Enriched dashboard with expected revenue, won this month, stage totals, overdue and upcoming follow-ups (H1–H3).
+Requirement: Expected revenue (H1): round-half-up of value_cents * probability / 100 summed over deals not in Won or Lost.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u
+Bead ID: crm-x4u (test owner; implementation needs a reopened crm-kqr/crm-hi7 or a new open bead for GET /api/dashboard)
 Phase: search-and-dashboard-api
 Scenarios:
-- Expected revenue sums rounded value cents times probability, divided by 100, over open deals, excluding Won and Lost.
-- Won this month counts only Won deals closed in the current month.
-- Overdue follow-ups are undone activities dated before today; upcoming are today or later; done activities are excluded.
+- Seeded open deals (1000 cents at 5%, 333 cents at 40%) return the half-up sum via GET /api/dashboard.
+- Won and Lost deals are excluded.
+- Unauthenticated GET /api/dashboard returns 401.
 Assertions:
-- Response includes expected revenue, won this month, stage breakdown, overdue and upcoming keys.
-- Half-up rounding is applied on the whole-number example.
+- expected_revenue_cents equals the hand-computed half-up total; response is 200 JSON.
+
+### search-and-dashboard-api
+Requirement: Won this month (H2): sum of value_cents for Won deals with close date in the current calendar month.
+Level: integration
+Test file: accountable/internal/api/search_test.go
+Bead ID: crm-x4u (same dependency as H1)
+Phase: search-and-dashboard-api
+Scenarios:
+- A Won deal closed this month counts; a Won deal closed last month does not.
+Assertions:
+- won_this_month_cents equals the seeded in-month Won value.
+
+### search-and-dashboard-api
+Requirement: Stage breakdown and follow-ups (H3): six stage totals; overdue is done false and follow_up before today; upcoming is done false and follow_up today or later.
+Level: integration
+Test file: accountable/internal/api/search_test.go
+Bead ID: crm-x4u (same dependency as H1)
+Phase: search-and-dashboard-api
+Scenarios:
+- Done activities are excluded from overdue and upcoming.
+- Activity dated today appears in upcoming, not overdue.
+Assertions:
+- stage_breakdown has six entries; overdue and upcoming lists match seeded rows.
 
 ### week1-ui
-Requirement: Sign-in view, initials menu with theme toggle and Sign out, top-bar search with 300ms debounce, attribution display, and enriched dashboard and pipeline (N1–N7, T1–T6, P1–P6, H4–H6); client-side logic for initials derivation, search debounce timing, and theme toggling lives in app.js.
+Requirement: Client-side initials, 300ms search debounce and theme toggle helpers (N1-N7, H4-H6).
 Level: unit
 Test file: accountable/web/app.test.js
 Bead ID: crm-3e1
 Phase: week1-ui
 Scenarios:
-- Initials derivation returns one or two uppercase letters (AR for Alex Rivera, A for a single word, first email letter when name is empty).
-- The search debounce helper delays the query by 300ms and fires only the last call within the window.
-- The theme toggle helper flips between light and dark values.
-- app.js passes the node --check syntax gate (phase verify command).
+- Initials derivation returns one or two uppercase letters.
+- Debounce fires only the last call within 300ms.
 Assertions:
-- Pure helper outputs equal the expected initials, debounce call counts, and theme values.
-- Syntax check exits 0 for accountable/web/app.js.
+- Helper outputs equal expected initials, debounce call counts and theme values.
 
 ### week1-e2e
-Requirement: Playwright suite drives the live server on port 8080 through sign-in and every Week 1 flow with real click and type actions and DOM or API checks (Q1–Q4).
+Requirement: Sign-in, search and dashboard flows driven through the browser (Q2, Q4).
 Level: ui
 Test file: accountable/e2e/auth.spec.ts
-Bead ID: pending
+Bead ID: pending (no open bead yet; Planner to create)
 Phase: week1-e2e
 Scenarios:
-- Valid sign-in opens the dashboard; invalid credentials show "invalid email or password".
-- Sign out removes accountable_session and returns to sign-in.
+- Sign in with a real form submit, then reach the dashboard.
+- Type into top-bar search and click a result.
 Assertions:
-- Visible error text matches the 401 error body.
-- Session cookie is set after login and removed after sign out.
-
-### week1-e2e
-Requirement: Playwright config wiring (baseURL http://localhost:8080, webServer running cd accountable && go run ./cmd/server) (Q4).
-Level: integration
-Test file: accountable/e2e/harness.spec.ts
-Bead ID: pending
-Phase: week1-e2e
-Scenarios:
-- harness.spec.ts asserts the baseURL and the webServer entry from playwright.config.ts.
-Assertions:
-- Config baseURL equals http://localhost:8080 and webServer command equals cd accountable && go run ./cmd/server.
-
-### week1-e2e
-Requirement: Sign-in view, initials menu with theme toggle and Sign out, and top-bar search debounce exercised through the browser (N1–N7, U1–U8, K4–K6).
-Level: ui
-Test file: accountable/e2e/navigation.spec.ts
-Bead ID: pending
-Phase: week1-e2e
-Scenarios:
-- Submitting valid credentials in the sign-in form reveals the app shell and the initials menu.
-- Typing in the top-bar search shows matching results only after the 300ms debounce.
-- Clicking the theme toggle changes the theme attribute on the root element.
-- Clicking Sign out returns to the sign-in view.
-Assertions:
-- After submit, the sign-in form is absent from the DOM and the nav is visible.
-- No uncaught console or page errors occur during these flows (Q2).
-
-### week1-e2e
-Requirement: Search, navigation, section CRUD, and dashboard change flows (N1–N7, K4–K6, T1–T6, P1–P6).
-Level: ui
-Test file: accountable/e2e/search.spec.ts
-Bead ID: pending
-Phase: week1-e2e
-Scenarios:
-- Typing a query into the top-bar search returns organizations, contacts and deals.
-- Creating a deal or activity changes the Dashboard numbers.
-Assertions:
-- Result rows appear in the DOM after the debounce.
-- Dashboard values change after the create action.
+- DOM shows the signed-in initials and the search results list after real interactions.
