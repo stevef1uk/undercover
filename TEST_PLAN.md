@@ -3,99 +3,77 @@
 ## Requirements → tests
 
 ### auth-and-attribution
-Requirement: Teammate sign-in with salted password hashing, opaque session cookie, auth guard on non-public /api routes, public /api/health (U1–U8).
+Requirement: U1–U8 teammate sign-in, logout, /api/auth/me, auth guard on protected routes, /api/health public, created_by/updated_by attribution, initials derivation, stage probabilities 5/20/40/70/100/0 (SPEC backend.md).
 Level: unit
 Test file: accountable/internal/auth/auth_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- Password hash verifies the correct password and rejects a wrong one
-- Hashes are salted: the same password hashes differently twice
-- Session tokens are opaque and unique per login
-- UserFromContext returns the stored teammate, or nil when absent
+- Password hash verifies correct password and rejects wrong password
+- Session token is opaque and unique per login
+- Initials: two-word name, single word, and empty name falling back to email first letter
+- UserFromContext returns nil when no session is attached
 Assertions:
-- Verify returns true only for the matching password
-- Two hashes of the same password are not equal
-- Two session tokens are non-empty and not equal
-- UserFromContext returns the expected user ID and initials
+- Login with seeded alex@accountable.local / password123 succeeds
+- Wrong password yields invalid-credentials error
+- Initials for "Alex Rivera" are "AR"
 
-Requirement: Auth routes return the specified status codes and bodies; unauthenticated /api routes return 401 (U1–U8).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- POST /api/auth/login with valid credentials returns 200 and sets accountable_session
-- POST /api/auth/login with bad credentials returns 401 with the invalid-credentials error
-- POST /api/auth/logout returns 204 and clears the cookie
-- GET /api/auth/me returns 200 with a session and 401 without one
-- GET /api/health returns 200 {"status":"ok"} without a session
-- GET /api/organizations without a session returns 401
+- POST /api/auth/login with valid credentials returns 200 and sets accountable_session (HttpOnly, SameSite=Lax)
+- Invalid login returns 401 with {"error":"invalid email or password"}
+- POST /api/auth/logout returns 204 and deletes the session row
+- GET /api/auth/me returns 200 when authenticated and 401 otherwise
+- Every /api/organizations, /api/contacts, /api/deals, /api/activities, /api/search, /api/dashboard request without a cookie returns 401
+- GET /api/health returns 200 {"status":"ok"} without a cookie
 Assertions:
-- Status codes match the route table
-- Decoded JSON keys and values match the spec
-- Set-Cookie header contains accountable_session
+- Status codes and JSON bodies match the HTTP table
+- Set-Cookie contains HttpOnly and SameSite=Lax
+- Decoded JSON keys and values match, not raw whitespace
+
+Level: integration
+Test file: accountable/internal/store/store_test.go
+Bead ID: closed
+Phase: auth-and-attribution
+Scenarios:
+- InitSchema is idempotent on a second run and adds created_by/updated_by to all four tables
+- Seeding inserts four demo teammates only when users is empty
+- Creating and updating a record sets created_by and updated_by; update preserves created_by
+- UpdateDeal applies stage default probability when stage changes and stores supplied probability when unchanged
+Assertions:
+- Stage probability map is New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0
+- created_by equals the creator display name after update
+- Row count of users equals 4 after seeding
 
 ### search-and-dashboard-api
-Requirement: GET /api/search?q= performs case-insensitive substring matching over organizations, contacts and deals, capped at 10 per category, with non-null arrays (K1–K3).
+Requirement: K1–K3 case-insensitive global search capped at 10 per category; H1–H3 dashboard KPIs with half-up expected revenue and follow-up split (SPEC backend.md).
 Level: integration
 Test file: accountable/internal/api/search_test.go
 Bead ID: closed
 Phase: search-and-dashboard-api
 Scenarios:
-- Matching is case-insensitive
-- Each category is capped at 10 results
-- An unmatched query returns empty arrays, not null
-- Unauthenticated search returns 401
+- Search matches organizations by name, industry, website; contacts by name, email, job_title; deals by name, stage
+- Match is case-insensitive
+- Empty or whitespace-only q returns 200 with three empty non-null arrays
+- More than 10 matches returns exactly 10 per category
+- Dashboard expected revenue uses (value_cents*probability+50)/100 over open deals only
+- Overdue vs upcoming split uses done == false, non-empty follow_up, compared to UTC today
 Assertions:
-- Status is 200 for an authenticated query
-- Each array length is at most 10
-- Empty results serialise as []
-
-Requirement: GET /api/dashboard returns expected revenue (round half-up of value × probability / 100 over open deals), won this month, stage totals, and overdue and upcoming follow-ups (H1–H3).
-Level: integration
-Test file: accountable/internal/api/search_test.go
-Bead ID: closed
-Phase: search-and-dashboard-api
-Scenarios:
-- Expected revenue excludes Won and Lost deals
-- Half-up rounding is applied to expected revenue
-- Overdue follow-up is done=false with a date before today
-- Upcoming follow-up is done=false with a date today or later
-Assertions:
-- Dashboard values equal those computed from seeded fixtures
-- Stage totals cover all six stages
+- Response decodes to keys organizations, contacts, deals with array values, never null
+- expected_revenue_cents equals the hand-computed half-up sum
+- overdue_follow_ups and upcoming_follow_ups counts match fixture dates
 
 ### week1-ui
-Requirement: Served page returns 200 for GET / on the Playwright webServer origin, and the shell exposes labelled sign-in fields, initials menu, theme toggle and global search input (N1–N7, Q3).
+Requirement: N1–N7 sign-in view, user menu, theme toggle persistence, top-bar search box, attribution display, enriched dashboard and pipeline rendering (SPEC frontend.md).
 Level: ui
-Test file: accountable/e2e/harness.spec.ts
-Bead ID: crm-hx3
+Test file: UNASSIGNED — no test file is declared in week1-ui required_files and architecture.md declares this phase setup-only. Reported as architecture_failure.
+Bead ID: crm-9y5, crm-3e1, crm-wwu, crm-eja, crm-hx3
 Phase: week1-ui
 Scenarios:
-- Playwright starts the server and GET / returns the shell
-- Sign-in form is reachable by label and submit works with a real click
-- Theme toggle and initials menu are reachable by role and change DOM state on click
-- Global search input accepts typing and triggers a debounced request
+- Sign-in card renders when /api/auth/me returns 401
+- Theme toggle updates data-theme on the root element
 Assertions:
-- Response status for / is 200
-- getByLabel finds the email and password fields
-- After a theme click, the root element class changes
-- After typing a query, a request to /api/search is observed
-
-### week1-e2e
-Requirement: Chromium E2E flows for sign-in, navigation, CRUD, pipeline, activities and dashboard (Q2, Q4, U1–U8, N1–N7, K4–K6, T1–T6, P1–P6).
-Level: ui
-Test file: accountable/e2e/auth.spec.ts
-Bead ID: pending
-Phase: week1-e2e
-Scenarios:
-- Sign in with a seeded teammate, then sign out from the user menu
-- Navigation switches sections and marks the active item
-- Organization, contact and deal create, edit and delete through the UI
-- Activity logged, shown in the timeline, and marked done
-- Dashboard numbers change after a deal or activity is created
-Assertions:
-- Each interaction is a real click, submit or type action
-- DOM state after the action matches the expected section or value
-- No uncaught console or page errors occur during any flow
+- Ownership must be assigned by the Architect before this section can be finalised
