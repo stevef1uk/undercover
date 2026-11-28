@@ -1,0 +1,32 @@
+# Docker compose for Playwright E2E testing
+# Used in integration-test phase
+# Template variables: playwright-go-test:latest, /app, npx playwright test --project=chromium --config=playwright.config.ts with baseURL: 'http:/playwright.config.ts, http://localhost:8080, 8080
+# The web app runs on HOST (not in Docker). The Playwright container reaches it via
+# host.docker.internal (extra_hosts host-gateway), which works on both Linux and macOS
+# Docker Desktop — host networking does NOT expose the macOS host's loopback to containers.
+# The host source tree is mounted READ-ONLY at /src so the container can never modify or delete
+# rig files (git metadata, SPEC, plan, architecture, source). A multi-stage Dockerfile
+# is used to pre-install npm dependencies. Source is copied into a writable
+# /app volume where Playwright writes test-results/, and playwright-report/ without touching the host tree.
+# Multi-stage Dockerfile handles npm install during build.
+#
+# IMPORTANT: The Go/Python/Node server runs on the HOST, not in Docker.
+# QA must start the server before running docker-compose up (e.g. go run ./cmd/server &).
+# The server must listen on 0.0.0.0 (not 127.0.0.1) so host.docker.internal can reach it.
+
+services:
+  playwright:
+    build:
+      context: .
+      target: playwright
+    working_dir: /app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - BASE_URL=http://localhost:8080
+      - CI=1
+      - PLAYWRIGHT_HTML_OPEN=never
+    volumes:
+      - ./:/src:ro
+    command: sh -c "tar -C /src --exclude=./node_modules --exclude=./.git --exclude=./playwright-report --exclude=./test-results -cf - . | tar -C /app -xf - && npx playwright test --project=chromium --config=playwright.config.ts with baseURL: 'http:/playwright.config.ts"
+
