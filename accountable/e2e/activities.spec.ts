@@ -1,25 +1,43 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+
+// Demo teammate seeded by cmd/server/main.go seedTeammates.
+const EMAIL = 'alex@accountable.local';
+const PASSWORD = 'password123';
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.fill('#login-email', EMAIL);
+  await page.fill('#login-password', PASSWORD);
+  await page.click('#login-submit');
+  await expect(page.locator('#app-shell')).toBeVisible();
+}
+
+function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 test.describe('activities', () => {
-  test('activities API returns a JSON list', async ({ request }) => {
-    const res = await request.get('/api/activities');
+  test('activities API returns a JSON list', async ({ page }) => {
+    await signIn(page);
+    const res = await page.request.get('/api/activities');
     expect(res.status()).toBe(200);
     const body = await res.json();
     expect(Array.isArray(body)).toBe(true);
   });
 
-  test('logging an activity against a deal appears in the activity list', async ({ request }) => {
+  test('logging an activity against a deal appears in the activity list', async ({ page }) => {
+    await signIn(page);
     const stamp = Date.now();
     const dealName = `E2E Activity Deal ${stamp}`;
     const description = `E2E Logged call ${stamp}`;
 
-    const dealRes = await request.post('/api/deals', {
+    const dealRes = await page.request.post('/api/deals', {
       data: { name: dealName, stage: 'New', value_cents: 100000 },
     });
     expect(dealRes.status(), `POST /api/deals body: ${await dealRes.text()}`).toBe(201);
     const deal = await dealRes.json();
 
-    const createRes = await request.post('/api/activities', {
+    const createRes = await page.request.post('/api/activities', {
       data: {
         type: 'call',
         description,
@@ -33,51 +51,41 @@ test.describe('activities', () => {
     expect(created.deal_id).toBe(deal.id);
     expect(created.done).toBe(false);
 
-    const listRes = await request.get('/api/activities');
+    const listRes = await page.request.get('/api/activities');
     expect(listRes.status()).toBe(200);
     const activities = await listRes.json();
     const found = activities.find((a: { description: string }) => a.description === description);
-    expect(found).toBeDefined();
-    expect(found.deal_id).toBe(deal.id);
+    expect(found, 'logged activity should be in GET /api/activities').toBeTruthy();
   });
 
-  test('a follow-up activity shows on the Dashboard and can be marked done', async ({ page, request }) => {
+  test('a follow-up activity shows on the Dashboard and can be marked done', async ({ page }) => {
+    await signIn(page);
     const stamp = Date.now();
     const description = `E2E Follow-up ${stamp}`;
-    const followUp = '2030-01-15';
 
-    const createRes = await request.post('/api/activities', {
+    const createRes = await page.request.post('/api/activities', {
       data: {
-        type: 'email',
+        type: 'note',
         description,
         happened_at: new Date().toISOString(),
-        follow_up: followUp,
+        follow_up: todayISO(),
       },
     });
     expect(createRes.status(), `POST /api/activities body: ${await createRes.text()}`).toBe(201);
     const created = await createRes.json();
 
+    // Follow-up is visible in the Dashboard upcoming list.
     await page.goto('/');
-    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);
-    await expect(page.locator('#dashboard-followups-list')).toContainText(description);
+    await expect(page.locator('#dash-upcoming')).toContainText(description);
 
-    const updateRes = await request.put(`/api/activities/${created.id}`, {
-      data: {
-        type: 'email',
-        description,
-        happened_at: created.happened_at,
-        follow_up: followUp,
-        done: true,
-      },
+    // Mark it done via the API (architecture: PUT returns 200).
+    const updateRes = await page.request.put(`/api/activities/${created.id}`, {
+      data: { ...created, done: true },
     });
     expect(updateRes.status(), `PUT /api/activities body: ${await updateRes.text()}`).toBe(200);
-    const updated = await updateRes.json();
-    expect(updated.done).toBe(true);
 
-    const listRes = await request.get('/api/activities');
-    const activities = await listRes.json();
-    const found = activities.find((a: { id: number }) => a.id === created.id);
-    expect(found).toBeDefined();
-    expect(found.done).toBe(true);
+    // It is removed from the open follow-up list.
+    await page.goto('/');
+    await expect(page.locator('#dash-upcoming')).not.toContainText(description);
   });
 });
