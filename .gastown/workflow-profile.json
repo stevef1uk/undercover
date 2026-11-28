@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "generated_at": "2026-11-28T16:11:55Z",
+  "generated_at": "2026-11-28T16:12:02Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
     "layout_root": "accountable",
     "bead_title_contains": "Implement accountable/",
     "unittest_module": "",
-    "qa_verify_command": "cd accountable && go test ./...",
+    "qa_verify_command": "cd accountable && go test ./... && npx playwright test",
     "test_runner": "go",
     "required_files": [
       "accountable/go.mod",
@@ -16,13 +16,10 @@
       "accountable/internal/store/schema.go",
       "accountable/internal/store/store.go",
       "accountable/internal/api/handlers.go",
-      "accountable/internal/store/store_test.go",
-      "accountable/internal/api/handlers_test.go",
       "accountable/internal/api/search.go",
       "accountable/web/index.html",
       "accountable/web/app.js",
       "accountable/web/style.css",
-      "accountable/web/",
       "accountable/playwright.config.ts",
       "accountable/package.json",
       "accountable/e2e/auth.spec.ts",
@@ -34,7 +31,9 @@
       "accountable/e2e/pipeline.spec.ts",
       "accountable/e2e/activities.spec.ts",
       "accountable/e2e/dashboard.spec.ts",
-      "accountable/e2e/*.spec.ts"
+      "accountable/internal/auth/auth_test.go",
+      "accountable/internal/store/store_test.go",
+      "accountable/internal/api/handlers_test.go"
     ],
     "delivery_phases": [
       {
@@ -44,23 +43,49 @@
           "accountable/go.mod",
           "accountable/cmd/server/main.go",
           "accountable/internal/auth/auth.go",
+          "accountable/internal/auth/auth_test.go",
           "accountable/internal/store/schema.go",
           "accountable/internal/store/store.go",
-          "accountable/internal/api/handlers.go",
           "accountable/internal/store/store_test.go",
+          "accountable/internal/api/handlers.go",
           "accountable/internal/api/handlers_test.go"
         ],
-        "qa_verify_command": "cd accountable && go test ./...",
-        "spec_focus": "auth-and-attribution\n\nExtend SQLite schema (`users`, `sessions`, `created_by`/`updated_by`), implement `accountable/internal/auth/auth.go` and auth handlers, update stage probabilities (`5/20/40/70/100/0`), and verify `cd accountable && go test ./...`."
+        "qa_verify_command": "cd accountable && go mod tidy && go test ./...",
+        "spec_focus": "auth-and-attribution",
+        "file_dependencies": {
+          "accountable/cmd/server/main.go": [
+            "accountable/internal/api/handlers.go",
+            "accountable/internal/auth/auth.go",
+            "accountable/internal/store/schema.go"
+          ],
+          "accountable/internal/api/handlers.go": [
+            "accountable/internal/auth/auth.go",
+            "accountable/internal/store/store.go"
+          ],
+          "accountable/internal/store/store.go": [
+            "accountable/internal/store/schema.go"
+          ]
+        }
       },
       {
         "id": "search-and-dashboard-api",
         "title": "search-and-dashboard-api",
         "required_files": [
-          "accountable/internal/api/search.go"
+          "accountable/internal/api/search.go",
+          "accountable/internal/store/store.go",
+          "accountable/internal/api/handlers.go",
+          "accountable/internal/api/handlers_test.go"
         ],
         "qa_verify_command": "cd accountable && go test ./...",
-        "spec_focus": "search-and-dashboard-api\n\nImplement `accountable/internal/api/search.go` (`GET /api/search?q=`), enrich `GET /api/dashboard` (expected revenue, won this month, overdue/upcoming follow-ups, stage totals), and verify `cd accountable && go test ./...`."
+        "depends_on": [
+          "auth-and-attribution"
+        ],
+        "spec_focus": "search-and-dashboard-api",
+        "file_dependencies": {
+          "accountable/internal/api/search.go": [
+            "accountable/internal/store/store.go"
+          ]
+        }
       },
       {
         "id": "week1-ui",
@@ -68,18 +93,36 @@
         "required_files": [
           "accountable/web/index.html",
           "accountable/web/app.js",
-          "accountable/web/style.css",
-          "accountable/web/"
+          "accountable/web/style.css"
         ],
-        "qa_verify_command": "cd accountable && npm run check-ui",
-        "spec_focus": "week1-ui\n\nUpdate `accountable/web/index.html`, `accountable/web/app.js`, and `accountable/web/style.css` with sign-in flow, user initials menu, light/dark theme toggle, top-bar global search, attribution display, and enriched dashboard/pipeline; verify `cd accountable && go test ./... && node --check web/app.js`."
+        "qa_verify_command": "cd accountable && go test ./... && cd .. && node --check accountable/web/app.js",
+        "depends_on": [
+          "search-and-dashboard-api"
+        ],
+        "spec_focus": "week1-ui"
+      },
+      {
+        "id": "week1-e2e-harness",
+        "title": "week1-e2e-harness",
+        "required_files": [
+          "accountable/package.json",
+          "accountable/playwright.config.ts"
+        ],
+        "qa_verify_command": "cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version",
+        "depends_on": [
+          "week1-ui"
+        ],
+        "spec_focus": "week1-e2e",
+        "file_dependencies": {
+          "accountable/playwright.config.ts": [
+            "accountable/package.json"
+          ]
+        }
       },
       {
         "id": "week1-e2e",
         "title": "week1-e2e",
         "required_files": [
-          "accountable/playwright.config.ts",
-          "accountable/package.json",
           "accountable/e2e/auth.spec.ts",
           "accountable/e2e/search.spec.ts",
           "accountable/e2e/navigation.spec.ts",
@@ -88,13 +131,22 @@
           "accountable/e2e/deals.spec.ts",
           "accountable/e2e/pipeline.spec.ts",
           "accountable/e2e/activities.spec.ts",
-          "accountable/e2e/dashboard.spec.ts",
-          "accountable/e2e/*.spec.ts"
+          "accountable/e2e/dashboard.spec.ts"
         ],
-        "qa_verify_command": "cd accountable && npm install --ignore-scripts && npx playwright test",
-        "spec_focus": "week1-e2e\n\nAdd `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts` and update existing Playwright specs (`navigation.spec.ts`, `organizations.spec.ts`, `contacts.spec.ts`, `deals.spec.ts`, `pipeline.spec.ts`, `activities.spec.ts`, `dashboard.spec.ts`) to sign in and verify all Week 1 requirements end-to-end; verify `cd accountable && go test ./... && npx playwright test`."
+        "qa_verify_command": "cd accountable && go test ./... && npx playwright test",
+        "depends_on": [
+          "week1-ui",
+          "week1-e2e-harness"
+        ],
+        "spec_focus": "week1-e2e",
+        "file_dependencies": {
+          "accountable/e2e/auth.spec.ts": [
+            "accountable/playwright.config.ts"
+          ]
+        }
       }
     ],
+    "explicit_delivery_contract": true,
     "active_phase_id": "auth-and-attribution",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
