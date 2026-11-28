@@ -55,6 +55,14 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T09:39:02Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Avoid in handlers.go: internal/api/handlers.go:183:15: undefined: currentDealStage",
+      "source": "verify_fix",
+      "bead_path": "accountable/internal/api/handlers.go",
+      "hits": 1,
+      "updated_at": "2026-11-28T09:51:45Z"
     }
   ]
 }

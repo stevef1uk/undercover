@@ -207,3 +207,187 @@ func TestDeleteExistingOrganizationReturns204(t *testing.T) {
 		t.Fatalf("DELETE %s: status = %d, want 204 (body: %s)", path, rec.Code, rec.Body.String())
 	}
 }
+
+func decodeMap(t *testing.T, body string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatalf("not a JSON object: %v (body: %s)", err, body)
+	}
+	return m
+}
+
+func idFrom(t *testing.T, body string) int64 {
+	t.Helper()
+	id, ok := decodeMap(t, body)["id"].(float64)
+	if !ok || id == 0 {
+		t.Fatalf("no numeric id in: %s", body)
+	}
+	return int64(id)
+}
+
+func TestDealsRoutesStatusCodes(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	if rec := doRequest(mux, http.MethodGet, "/api/deals", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/deals: status = %d, want 200", rec.Code)
+	}
+	rec := doRequest(mux, http.MethodPost, "/api/deals", `{"name":"Big","stage":"New","value_cents":1000}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/deals: status = %d, want 201 (body: %s)", rec.Code, rec.Body.String())
+	}
+	path := fmt.Sprintf("/api/deals/%d", idFrom(t, rec.Body.String()))
+
+	rec = doRequest(mux, http.MethodPut, path, `{"name":"Bigger","stage":"New","value_cents":2000,"probability":10}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT %s: status = %d, want 200 (body: %s)", path, rec.Code, rec.Body.String())
+	}
+	rec = doRequest(mux, http.MethodPut, "/api/deals/999999", `{"name":"Ghost","stage":"New","value_cents":0,"probability":0}`)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("PUT unknown deal: status = %d, want 404 (body: %s)", rec.Code, rec.Body.String())
+	}
+	assertErrorBody(t, rec.Body.String())
+
+	rec = doRequest(mux, http.MethodDelete, path, "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE %s: status = %d, want 204", path, rec.Code)
+	}
+}
+
+func TestUpdateDealStageChangeSetsStageProbability(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	rec := doRequest(mux, http.MethodPost, "/api/deals", `{"name":"Stage","stage":"New","value_cents":500}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("seed deal: status = %d (body: %s)", rec.Code, rec.Body.String())
+	}
+	path := fmt.Sprintf("/api/deals/%d", idFrom(t, rec.Body.String()))
+
+	rec = doRequest(mux, http.MethodPut, path, `{"name":"Stage","stage":"Proposal","value_cents":500,"probability":10}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT %s: status = %d (body: %s)", path, rec.Code, rec.Body.String())
+	}
+	if p, _ := decodeMap(t, rec.Body.String())["probability"].(float64); p != 50 {
+		t.Fatalf("probability after stage Proposal = %v, want 50", p)
+	}
+}
+
+func TestUpdateDealUnchangedStageKeepsSuppliedProbability(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	rec := doRequest(mux, http.MethodPost, "/api/deals", `{"name":"Same","stage":"New","value_cents":500}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("seed deal: status = %d (body: %s)", rec.Code, rec.Body.String())
+	}
+	path := fmt.Sprintf("/api/deals/%d", idFrom(t, rec.Body.String()))
+
+	rec = doRequest(mux, http.MethodPut, path, `{"name":"Same","stage":"New","value_cents":500,"probability":33}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT %s: status = %d (body: %s)", path, rec.Code, rec.Body.String())
+	}
+	if p, _ := decodeMap(t, rec.Body.String())["probability"].(float64); p != 33 {
+		t.Fatalf("probability with unchanged stage = %v, want 33", p)
+	}
+}
+
+func TestCreateDealRejectsNegativeValueAndProbability(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	rec := doRequest(mux, http.MethodPost, "/api/deals", `{"name":"Neg","stage":"New","value_cents":-1}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("negative value: status = %d, want 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+	assertErrorBody(t, rec.Body.String())
+
+	rec = doRequest(mux, http.MethodPost, "/api/deals", `{"name":"Ok","stage":"New","value_cents":100}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("seed deal: status = %d (body: %s)", rec.Code, rec.Body.String())
+	}
+	path := fmt.Sprintf("/api/deals/%d", idFrom(t, rec.Body.String()))
+	rec = doRequest(mux, http.MethodPut, path, `{"name":"Ok","stage":"New","value_cents":100,"probability":150}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("probability 150: status = %d, want 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+	assertErrorBody(t, rec.Body.String())
+}
+
+func TestActivitiesRoutesStatusCodes(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	if rec := doRequest(mux, http.MethodGet, "/api/activities", ""); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/activities: status = %d, want 200", rec.Code)
+	}
+	rec := doRequest(mux, http.MethodPost, "/api/activities", `{"type":"call","description":"Intro","happened_at":"2024-01-02T10:00:00Z"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/activities: status = %d, want 201 (body: %s)", rec.Code, rec.Body.String())
+	}
+	path := fmt.Sprintf("/api/activities/%d", idFrom(t, rec.Body.String()))
+
+	rec = doRequest(mux, http.MethodPut, path, `{"type":"call","description":"Intro done","happened_at":"2024-01-02T10:00:00Z","done":true}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT %s: status = %d (body: %s)", path, rec.Code, rec.Body.String())
+	}
+	rec = doRequest(mux, http.MethodPut, "/api/activities/999999", `{"type":"call","description":"Ghost"}`)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("PUT unknown activity: status = %d, want 404 (body: %s)", rec.Code, rec.Body.String())
+	}
+	assertErrorBody(t, rec.Body.String())
+
+	rec = doRequest(mux, http.MethodDelete, path, "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE %s: status = %d, want 204", path, rec.Code)
+	}
+}
+
+func TestCreateActivityRejectsUnknownType(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	rec := doRequest(mux, http.MethodPost, "/api/activities", `{"type":"bogus","description":"x"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown type: status = %d, want 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+	assertErrorBody(t, rec.Body.String())
+}
+
+func TestListActivitiesNewestFirst(t *testing.T) {
+	chdirModuleRoot(t)
+	openTestDB(t)
+	mux := newTestMux()
+
+	// Seed the older activity first so it has the lower id and earlier happened_at.
+	older := doRequest(mux, http.MethodPost, "/api/activities", `{"type":"note","description":"old","happened_at":"2024-01-01T09:00:00Z"}`)
+	if older.Code != http.StatusCreated {
+		t.Fatalf("seed older activity: status = %d (body: %s)", older.Code, older.Body.String())
+	}
+	newer := doRequest(mux, http.MethodPost, "/api/activities", `{"type":"note","description":"new","happened_at":"2024-06-01T09:00:00Z"}`)
+	if newer.Code != http.StatusCreated {
+		t.Fatalf("seed newer activity: status = %d (body: %s)", newer.Code, newer.Body.String())
+	}
+
+	rec := doRequest(mux, http.MethodGet, "/api/activities", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/activities: status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &rows); err != nil {
+		t.Fatalf("list is not a JSON array: %v (body: %s)", err, rec.Body.String())
+	}
+	if len(rows) < 2 {
+		t.Fatalf("list length = %d, want at least 2", len(rows))
+	}
+	if d, _ := rows[0]["description"].(string); d != "new" {
+		t.Fatalf("first activity = %q, want newest %q", d, "new")
+	}
+}

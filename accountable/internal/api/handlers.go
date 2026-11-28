@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -180,12 +181,62 @@ func updateDeal(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, in.Probability, in.CloseDate, in.Position)
+	prev, err := currentDealStage(r, id)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	if in.Probability < 0 || in.Probability > 100 {
+		crmErr(w, fmt.Errorf("%w: probability must be between 0 and 100", store.ErrInvalid))
+		return
+	}
+	prob := in.Probability
+	if prev != "" && prev != in.Stage {
+		if p, ok := dealStageProbability[in.Stage]; ok {
+			prob = p
+		}
+	}
+	d, err := store.UpdateDeal(r.Context(), id, in.Name, in.OrgID, in.ContactID, in.Stage, in.ValueCents, prob, in.CloseDate, in.Position)
 	if err != nil {
 		crmErr(w, err)
 		return
 	}
 	crmJSON(w, http.StatusOK, d)
+}
+
+// dealStageProbability mirrors the store's stage-to-probability rule (percent).
+var dealStageProbability = map[string]int{
+	"New":         10,
+	"Qualified":   25,
+	"Proposal":    50,
+	"Negotiation": 75,
+	"Won":         100,
+	"Lost":        0,
+}
+
+// currentDealStage returns the stored stage of deal id, or "" when it does not exist.
+func currentDealStage(r *http.Request, id int64) (string, error) {
+	deals, err := store.ListDeals(r.Context())
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(deals)
+	if err != nil {
+		return "", err
+	}
+	var rows []struct {
+		ID    int64  `json:"id"`
+		Stage string `json:"stage"`
+	}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		return "", err
+	}
+	for _, row := range rows {
+		if row.ID == id {
+			return row.Stage, nil
+		}
+	}
+	return "", nil
 }
 
 func deleteDeal(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +268,23 @@ func listActivities(w http.ResponseWriter, r *http.Request) {
 		crmErr(w, err)
 		return
 	}
-	crmJSON(w, http.StatusOK, acts)
+	b, err := json.Marshal(acts)
+	if err != nil {
+		crmErr(w, err)
+		return
+	}
+	rows := []map[string]any{}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		crmErr(w, err)
+		return
+	}
+	// Newest first: RFC3339 timestamps order correctly as strings.
+	sort.SliceStable(rows, func(i, j int) bool {
+		hi, _ := rows[i]["happened_at"].(string)
+		hj, _ := rows[j]["happened_at"].(string)
+		return hi > hj
+	})
+	crmJSON(w, http.StatusOK, rows)
 }
 
 func createActivity(w http.ResponseWriter, r *http.Request) {
