@@ -13,3 +13,8 @@
 - **Outcome:** success
 - **Agent:** crm/qa
 - **Summary:** SPEC.md verified: All consistency checks pass. The human operator resolved both previously identified issues: 1) Phase 1 now explicitly includes full CRUD for Organizations and Contacts (list/create/update/delete, including PUT /api/organizations/{id} and PUT /api/contacts/{id}), and 2) the data-model section now clearly states the UpdateDeal probability rule (stage change overrides supplied probability, stage-unchanged stores supplied probability). No remaining blocking contradictions found across HTTP API routes, Store API signatures, delivery phases, file layout, or Playwright requirements. Workflow profile indexed successfully with 5 phases and 17 files. Ready for Architect design.
+
+## [2026-11-28 16:08:18 UTC] spec_analysis (success)
+- **Outcome:** success
+- **Agent:** crm/analyst
+- **Summary:** SPEC.md audit identified 1 inconsistency: 1) Terms define Initials as "Two-letter uppercase initials" (e.g. AR), but U8 in docs/specs/backend.md says a single-word name uses only its first letter and an empty name falls back to the first letter of the email, so those cases produce one letter, not two. -> Proposed fix: Change the Terms row to "One or two uppercase initials derived from the teammate's display name (e.g. AR for Alex Rivera, A for a single-word name), falling back to the first letter of the email when the name is empty", or change U8 to always produce two characters (for example, padding from the email). All other ports, paths, stage probabilities, endpoints, phase commands, and requirement ID ranges are consistent across SPEC.md and the linked docs (TECH_STACK.md, architecture.md, backend.md, frontend.md, visual-design.md, testing.md).
