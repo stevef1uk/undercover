@@ -158,3 +158,22 @@ Scenarios:
 Assertions:
 - Result rows appear in the DOM after typing.
 - The search request is issued once per debounce window, not once per keystroke.
+
+Level: ui
+Test file: accountable/e2e/navigation.spec.ts
+Bead ID: pending (week1-e2e beads not yet created; crm-dt8 and crm-wwu are the week1-ui markup and style beads)
+Phase: week1-e2e
+Scenarios:
+- Clicking each of the five nav items shows only that section; the active nav item carries the active marker.
+Assertions:
+- Five nav items are visible by role and each click changes the visible section in the DOM.
+
+Level: ui
+Test file: accountable/e2e/dashboard.spec.ts
+Bead ID: pending (week1-e2e beads not yet created; crm-5ya renders the dashboard)
+Phase: week1-e2e
+Scenarios:
+- The dashboard shows pipeline value, expected revenue, won this month, follow-up counts and the stage breakdown.
+- Summary numbers update after a deal or activity is created through the UI.
+Assertions:
+- Summary numbers in the DOM equal the values returned by /api/dashboard after a real create action.
