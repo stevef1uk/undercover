@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in schema.go: internal/store/store.go:489:8: undefined: subject",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/store/schema.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:37:33Z"
-    },
-    {
-      "stack": "go",
       "rule": "Avoid in store.go: internal/store/store.go:386:50: undefined: amountCents",
       "source": "verify_fix",
       "bead_path": "accountable/internal/store/store.go",
@@ -60,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T10:41:59Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Test review lesson: Root cause: The core-ui phase verification failed because node --check accountable/web/app.js resulted in MODULE_NOT_...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T11:05:51Z"
     }
   ]
 }
