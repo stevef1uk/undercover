@@ -128,7 +128,7 @@
   }
 
   function startEditOrganization(id) {
-    var o = state.organizations.filter(function (x) { return x.id === id; })[0];
+    var o = state.organizations.filter(function (x) { return String(x.id) === String(id); })[0];
     if (!o) return;
     byId('organization-id').value = o.id;
     byId('organization-name').value = o.name || '';
@@ -175,7 +175,8 @@
         '<td>' + esc(c.email) + '</td>' +
         '<td>' + esc(c.phone) + '</td>' +
         '<td>' + esc(orgName(c.organization_id)) + '</td>' +
-        '<td><button type="button" data-action="delete-contact" data-id="' + esc(c.id) + '">Delete</button></td>' +
+        '<td><button type="button" data-action="edit-contact" data-id="' + esc(c.id) + '">Edit</button> ' +
+        '<button type="button" data-action="delete-contact" data-id="' + esc(c.id) + '">Delete</button></td>' +
         '</tr>';
     }).join('');
     toggleEmpty('contacts-empty', state.contacts.length === 0);
@@ -188,14 +189,19 @@
       name: form.elements['name'] ? form.elements['name'].value.trim() : '',
       email: form.elements['email'] ? form.elements['email'].value.trim() : '',
       phone: form.elements['phone'] ? form.elements['phone'].value.trim() : '',
-      organization_id: form.elements['organization_id'] ? (Number(form.elements['organization_id'].value) || 0) : 0
+      organization_id: form.elements['organization_id'] ? (Number(form.elements['organization_id'].value) || 0) : 0,
+      status: form.elements['status'] ? form.elements['status'].value : 'lead'
     };
     if (!payload.name) {
       setError('contact-error', 'Name is required');
       return;
     }
     setError('contact-error', '');
-    request('POST', API.contacts, payload).then(function () {
+    var editId = form.elements['id'] ? form.elements['id'].value : '';
+    var req = editId
+      ? request('PUT', API.contacts + '/' + encodeURIComponent(editId), payload)
+      : request('POST', API.contacts, payload);
+    req.then(function () {
       form.reset();
       return loadContacts();
     }).then(renderDashboard).catch(function (err) {
@@ -209,6 +215,20 @@
     }).then(renderDashboard).catch(function (err) {
       setError('contact-error', err.message);
     });
+  }
+
+  function editContact(id) {
+    var c = state.contacts.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!c) return;
+    var form = byId('contact-form');
+    form.elements['id'].value = c.id;
+    form.elements['name'].value = c.name || '';
+    form.elements['email'].value = c.email || '';
+    form.elements['phone'].value = c.phone || '';
+    form.elements['organization_id'].value = c.organization_id ? String(c.organization_id) : '';
+    form.elements['status'].value = c.status || 'lead';
+    var submit = byId('contact-submit');
+    if (submit) submit.textContent = 'Update Contact';
   }
 
   // ---------- Deals ----------
@@ -299,23 +319,92 @@
     setText('summary-organizations-count', String(state.organizations.length));
     setText('summary-contacts-count', String(state.contacts.length));
     var open = state.deals.filter(isOpen);
-    var total = open.reduce(function (sum, d) { return sum + Number(d.value || 0); }, 0);
+    var total = open.reduce(function (sum, d) { return sum + (Number(d.value_cents || 0) / 100); }, 0);
     setText('summary-deals-open-count', String(open.length));
     setText('summary-deals-value', formatMoney(total));
     var late = state.deals.filter(isLate);
+    var due = (state.activities || []).filter(function (a) {
+      return a.follow_up && !a.done;
+    });
     var list = byId('dashboard-followups-list');
     if (list) {
       list.innerHTML = late.map(function (d) {
         return '<li>' + esc(d.title) + ' due ' + esc(String(d.expected_close).slice(0, 10)) + '</li>';
-      }).join('');
+      }).concat(due.map(function (a) {
+        return '<li>' + esc(a.description) + ' follow-up ' + esc(String(a.follow_up).slice(0, 10)) + '</li>';
+      })).join('');
     }
-    toggleEmpty('dashboard-followups-empty', late.length === 0);
+    toggleEmpty('dashboard-followups-empty', late.length + due.length === 0);
+  }
+
+  function loadActivities() {
+    return request('GET', '/api/activities').then(function (data) {
+      state.activities = Array.isArray(data) ? data : [];
+    }).catch(function () {
+      state.activities = [];
+    });
+  }
+
+  // ---------- Pipeline ----------
+
+  var PIPELINE_COLUMNS = [
+    { key: 'prospecting', api: 'New' },
+    { key: 'qualification', api: 'Qualified' },
+    { key: 'proposal', api: 'Proposal' },
+    { key: 'negotiation', api: 'Negotiation' },
+    { key: 'won', api: 'Won' },
+    { key: 'lost', api: 'Lost' }
+  ];
+
+  function columnKeyFor(apiStage) {
+    for (var i = 0; i < PIPELINE_COLUMNS.length; i++) {
+      if (PIPELINE_COLUMNS[i].api === apiStage) return PIPELINE_COLUMNS[i].key;
+    }
+    return 'prospecting';
+  }
+
+  function dealLabel(d) {
+    return d.name || d.title || ('Deal ' + d.id);
+  }
+
+  function renderPipeline() {
+    PIPELINE_COLUMNS.forEach(function (col) {
+      var container = byId('pipeline-' + col.key);
+      if (!container) return;
+      var deals = state.deals.filter(function (d) { return columnKeyFor(d.stage) === col.key; });
+      container.innerHTML = deals.map(function (d) {
+        var options = PIPELINE_COLUMNS.map(function (opt) {
+          return '<option value="' + esc(opt.api) + '"' + (opt.api === d.stage ? ' selected' : '') + '>' + esc(opt.api) + '</option>';
+        }).join('');
+        return '<div class="pipeline-card" data-deal-id="' + esc(d.id) + '">' +
+          '<strong>' + esc(dealLabel(d)) + '</strong> ' +
+          '<span>' + esc(formatMoney((d.value_cents || 0) / 100)) + '</span> ' +
+          '<select data-action="move-deal" data-id="' + esc(d.id) + '">' + options + '</select>' +
+          '</div>';
+      }).join('');
+    });
+  }
+
+  function moveDeal(id, apiStage) {
+    var d = state.deals.filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!d || d.stage === apiStage) return;
+    var body = {
+      name: dealLabel(d),
+      stage: apiStage,
+      value_cents: d.value_cents || 0,
+      close_date: d.close_date || ''
+    };
+    request('PUT', API.deals + '/' + encodeURIComponent(id), body).then(function () {
+      return loadDeals();
+    }).then(renderPipeline).then(renderDashboard).catch(function (err) {
+      setError('deal-error', err.message);
+    });
   }
 
   // ---------- Wiring ----------
 
   function loadAll() {
-    return Promise.all([loadOrganizations(), loadContacts(), loadDeals()]).then(renderDashboard);
+    return Promise.all([loadOrganizations(), loadContacts(), loadDeals(), loadActivities()]).then(renderDashboard).then(renderPipeline);
   }
 
   function bindEvents() {
@@ -332,8 +421,16 @@
       var id = btn.getAttribute('data-id');
       if (action === 'edit-org') startEditOrganization(id);
       else if (action === 'delete-org') deleteOrganization(id);
+      else if (action === 'edit-contact') editContact(id);
       else if (action === 'delete-contact') deleteContact(id);
       else if (action === 'delete-deal') deleteDeal(id);
+    });
+
+    document.addEventListener('change', function (event) {
+      var sel = event.target;
+      if (sel && sel.getAttribute && sel.getAttribute('data-action') === 'move-deal') {
+        moveDeal(sel.getAttribute('data-id'), sel.value);
+      }
     });
 
     var forms = [

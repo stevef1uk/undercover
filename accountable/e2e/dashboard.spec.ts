@@ -32,4 +32,49 @@ test.describe('dashboard', () => {
     }
     await expect(page.locator('#summary-deals-value')).toHaveText(/^[\d,]+\.\d{2}$/);
   });
+
+  test('creating a deal increases the open deal count and open deal value', async ({ page, request }) => {
+    const stamp = Date.now();
+    const parseMoney = (text: string | null) => Number((text || '0').replace(/,/g, '').trim());
+
+    await page.goto('/');
+    await expect(page.locator('#section-dashboard')).toHaveClass(/active/);
+    const beforeCount = Number(((await page.textContent('#summary-deals-open-count')) || '0').trim());
+    const beforeValue = parseMoney(await page.textContent('#summary-deals-value'));
+
+    const createRes = await request.post('/api/deals', {
+      data: { name: `E2E Dash Deal ${stamp}`, stage: 'New', value_cents: 123400 },
+    });
+    expect(createRes.status(), `POST /api/deals body: ${await createRes.text()}`).toBe(201);
+
+    // Other specs run in parallel, so require at least the increase from this deal.
+    await expect.poll(async () => {
+      await page.goto('/');
+      return Number(((await page.textContent('#summary-deals-open-count')) || '0').trim());
+    }, { timeout: 15000, intervals: [250, 500, 1000] }).toBeGreaterThan(beforeCount);
+
+    await expect.poll(async () => {
+      await page.goto('/');
+      return parseMoney(await page.textContent('#summary-deals-value'));
+    }, { timeout: 15000, intervals: [250, 500, 1000] }).toBeGreaterThanOrEqual(beforeValue + 1234);
+  });
+
+  test('a follow-up activity appears in the Dashboard follow-ups list', async ({ page, request }) => {
+    const stamp = Date.now();
+    const description = `E2E Dash Follow-up ${stamp}`;
+
+    const createRes = await request.post('/api/activities', {
+      data: {
+        type: 'call',
+        description,
+        happened_at: new Date().toISOString(),
+        follow_up: '2030-02-01',
+      },
+    });
+    expect(createRes.status(), `POST /api/activities body: ${await createRes.text()}`).toBe(201);
+
+    await page.goto('/');
+    await expect(page.locator('#dashboard-followups-list')).toContainText(description);
+    await expect(page.locator('#dashboard-followups-empty')).toHaveClass(/hidden/);
+  });
 });

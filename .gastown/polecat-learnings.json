@@ -18,13 +18,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: ...(truncated)",
-      "source": "qa_rework",
-      "hits": 2,
-      "updated_at": "2026-11-28T10:16:20Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1: Two active-phase validation defects in the store implementation owned by bead crm-jii",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T11:46:53Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: ...(truncated)",
+      "source": "qa_rework",
+      "hits": 3,
+      "updated_at": "2026-11-28T12:13:28Z"
     }
   ]
 }
