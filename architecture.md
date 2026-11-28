@@ -165,6 +165,9 @@ delivery_phases:
       - accountable/e2e/dashboard.spec.ts
     qa_verify_command: 'cd accountable && go test ./... && npx playwright test'
     depends_on: [pipeline-activities]
+    file_dependencies:
+      accountable/playwright.config.ts: [accountable/package.json]
+      accountable/e2e/navigation.spec.ts: [accountable/playwright.config.ts]
 
 ## Requirements
 
