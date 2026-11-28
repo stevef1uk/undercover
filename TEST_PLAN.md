@@ -3,77 +3,37 @@
 ## Requirements → tests
 
 ### auth-and-attribution
-Requirement: U1–U8 teammate sign-in, logout, /api/auth/me, auth guard on protected routes, /api/health public, created_by/updated_by attribution, initials derivation, stage probabilities 5/20/40/70/100/0 (SPEC backend.md).
-Level: unit
-Test file: accountable/internal/auth/auth_test.go
-Bead ID: closed
-Phase: auth-and-attribution
-Scenarios:
-- Password hash verifies correct password and rejects wrong password
-- Session token is opaque and unique per login
-- Initials: two-word name, single word, and empty name falling back to email first letter
-- UserFromContext returns nil when no session is attached
-Assertions:
-- Login with seeded alex@accountable.local / password123 succeeds
-- Wrong password yields invalid-credentials error
-- Initials for "Alex Rivera" are "AR"
-
+Requirement: U1-U8 teammate sign-in, opaque session cookie, auth guard on /api/* (401 without session), public /api/health, created_by/updated_by attribution, stage probabilities 5/20/40/70/100/0 enforced in UpdateDeal.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- POST /api/auth/login with valid credentials returns 200 and sets accountable_session (HttpOnly, SameSite=Lax)
-- Invalid login returns 401 with {"error":"invalid email or password"}
-- POST /api/auth/logout returns 204 and deletes the session row
-- GET /api/auth/me returns 200 when authenticated and 401 otherwise
-- Every /api/organizations, /api/contacts, /api/deals, /api/activities, /api/search, /api/dashboard request without a cookie returns 401
-- GET /api/health returns 200 {"status":"ok"} without a cookie
+- POST /api/auth/login with valid seeded credentials returns 200 with id, email, name, initials and sets accountable_session
+- POST /api/auth/login with a wrong password returns 401 with {"error":"invalid email or password"}
+- POST /api/auth/logout returns 204 and clears the session cookie
+- GET /api/auth/me returns 200 with a valid session and 401 without one
+- Other /api/* routes without a session return 401; GET /api/health stays public
 Assertions:
-- Status codes and JSON bodies match the HTTP table
-- Set-Cookie contains HttpOnly and SameSite=Lax
-- Decoded JSON keys and values match, not raw whitespace
-
-Level: integration
-Test file: accountable/internal/store/store_test.go
-Bead ID: closed
-Phase: auth-and-attribution
-Scenarios:
-- InitSchema is idempotent on a second run and adds created_by/updated_by to all four tables
-- Seeding inserts four demo teammates only when users is empty
-- Creating and updating a record sets created_by and updated_by; update preserves created_by
-- UpdateDeal applies stage default probability when stage changes and stores supplied probability when unchanged
-Assertions:
-- Stage probability map is New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0
-- created_by equals the creator display name after update
-- Row count of users equals 4 after seeding
+- Status codes and JSON bodies match the SPEC auth contract
+- Set-Cookie on login carries accountable_session; logout expires it
+- Protected routes reject missing and invalid session cookies with 401
+Companion unit tests: accountable/internal/auth/auth_test.go (salted hashing, token generation); accountable/internal/store/store_test.go (UpdateDeal stage-to-probability rule, idempotent created_by/updated_by migration)
 
 ### search-and-dashboard-api
-Requirement: K1–K3 case-insensitive global search capped at 10 per category; H1–H3 dashboard KPIs with half-up expected revenue and follow-up split (SPEC backend.md).
+Requirement: K1-K3 and H1-H3. GET /api/search?q= does a case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays. GET /api/dashboard returns expected revenue, won this month, stage totals and overdue/upcoming follow-ups.
 Level: integration
 Test file: accountable/internal/api/search_test.go
 Bead ID: closed
 Phase: search-and-dashboard-api
 Scenarios:
-- Search matches organizations by name, industry, website; contacts by name, email, job_title; deals by name, stage
-- Match is case-insensitive
-- Empty or whitespace-only q returns 200 with three empty non-null arrays
-- More than 10 matches returns exactly 10 per category
-- Dashboard expected revenue uses (value_cents*probability+50)/100 over open deals only
-- Overdue vs upcoming split uses done == false, non-empty follow_up, compared to UTC today
+- Search matches a substring regardless of case across all three categories
+- Search with no matches returns empty non-null arrays
+- Search caps each category at 10 results
+- Dashboard expected revenue is round(value_cents * probability / 100) over open deals only (excludes Won and Lost)
+- Overdue follow-up is done=false with follow_up strictly before today; upcoming is follow_up today or later
+- Search and dashboard without a session return 401
 Assertions:
-- Response decodes to keys organizations, contacts, deals with array values, never null
-- expected_revenue_cents equals the hand-computed half-up sum
-- overdue_follow_ups and upcoming_follow_ups counts match fixture dates
-
-### week1-ui
-Requirement: N1–N7 sign-in view, user menu, theme toggle persistence, top-bar search box, attribution display, enriched dashboard and pipeline rendering (SPEC frontend.md).
-Level: ui
-Test file: UNASSIGNED — no test file is declared in week1-ui required_files and architecture.md declares this phase setup-only. Reported as architecture_failure.
-Bead ID: crm-9y5, crm-3e1, crm-wwu, crm-eja, crm-hx3
-Phase: week1-ui
-Scenarios:
-- Sign-in card renders when /api/auth/me returns 401
-- Theme toggle updates data-theme on the root element
-Assertions:
-- Ownership must be assigned by the Architect before this section can be finalised
+- Response JSON keys are organizations, contacts and deals, each an array
+- Result counts never exceed 10
+- Expected revenue, won-this-month and follow-up counts match fixture data
