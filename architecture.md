@@ -123,8 +123,9 @@ delivery_phases:
     file_dependencies:
       accountable/internal/store/store.go: [accountable/internal/store/schema.go]
       accountable/internal/api/handlers.go: [accountable/internal/store/store.go]
-      accountable/cmd/server/main.go: [accountable/internal/api/handlers.go]
-      accountable/internal/api/handlers_test.go: [accountable/internal/api/handlers.go]
+      accountable/cmd/server/main.go: [accountable/internal/api/handlers.go, accountable/internal/store/store.go]
+      accountable/internal/store/store_test.go: [accountable/internal/store/store.go, accountable/internal/store/schema.go]
+      accountable/internal/api/handlers_test.go: [accountable/internal/api/handlers.go, accountable/internal/store/store.go]
   - id: full-api
     title: full-api
     spec_focus: full-api
