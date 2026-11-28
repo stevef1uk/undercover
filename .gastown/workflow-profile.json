@@ -34,6 +34,7 @@
       "accountable/internal/auth/auth_test.go",
       "accountable/internal/store/store_test.go",
       "accountable/internal/api/handlers_test.go",
+      "accountable/internal/api/search_test.go",
       "accountable/e2e/harness.spec.ts"
     ],
     "delivery_phases": [
@@ -75,7 +76,7 @@
           "accountable/internal/api/search.go",
           "accountable/internal/store/store.go",
           "accountable/internal/api/handlers.go",
-          "accountable/internal/api/handlers_test.go"
+          "accountable/internal/api/search_test.go"
         ],
         "qa_verify_command": "cd accountable && go test ./...",
         "depends_on": [
@@ -140,10 +141,9 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "week1-ui",
+    "active_phase_id": "search-and-dashboard-api",
     "completed_phase_ids": [
-      "auth-and-attribution",
-      "search-and-dashboard-api"
+      "auth-and-attribution"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,

@@ -37,6 +37,7 @@ Runtime launch command (verbatim from SPEC):
 - accountable/internal/store/store_test.go
 - accountable/internal/api/handlers.go
 - accountable/internal/api/handlers_test.go
+- accountable/internal/api/search_test.go
 - accountable/web/index.html
 - accountable/web/app.js
 - accountable/web/style.css
@@ -63,7 +64,7 @@ SPEC requires no Dockerfile or docker-compose file. `accountable.db` is runtime 
 | accountable/internal/store/store.go | `var DB *sql.DB`; all List, Create, Update, Delete functions | Any CREATE TABLE; struct declarations |
 | accountable/internal/api/handlers.go | handler functions and a `RegisterRoutes` helper on `http.DefaultServeMux` | SQL text; CREATE TABLE; a package-level `DB` |
 | accountable/cmd/server/main.go | `func main()` | Handler bodies; store queries |
-| accountable/internal/api/handlers_test.go | Auth-route and auth-guard handler tests (owned by auth-and-attribution); search and dashboard handler tests are appended by search-and-dashboard-api | Store-level validation tests; search SQL |
+| accountable/internal/api/handlers_test.go | Auth-route and auth-guard handler tests (owned by auth-and-attribution); search and dashboard handler tests live in accountable/internal/api/search_test.go, owned by search-and-dashboard-api | Store-level validation tests; search SQL |
 
 Signatures consumed across files (verbatim from SPEC):
 
@@ -148,7 +149,7 @@ delivery_phases:
       - accountable/internal/api/search.go
       - accountable/internal/store/store.go
       - accountable/internal/api/handlers.go
-      - accountable/internal/api/handlers_test.go
+      - accountable/internal/api/search_test.go
     qa_verify_command: 'cd accountable && go test ./...'
     depends_on: [auth-and-attribution]
     file_dependencies:
@@ -197,7 +198,7 @@ Extend the schema in `accountable/internal/store/schema.go` with `users`, `sessi
 
 ### search-and-dashboard-api
 
-Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays. Enrich `GET /api/dashboard` in `accountable/internal/store/store.go` and `accountable/internal/api/handlers.go` with expected revenue, won this month, stage totals and overdue/upcoming follow-ups. Covers K1–K3 and H1–H3. Verified by `cd accountable && go test ./...`.
+Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays. Enrich `GET /api/dashboard` in `accountable/internal/store/store.go` and `accountable/internal/api/handlers.go` with expected revenue, won this month, stage totals and overdue/upcoming follow-ups. Handler tests live in `accountable/internal/api/search_test.go`. Covers K1–K3 and H1–H3. Verified by `cd accountable && go test ./...`.
 
 ### week1-ui
 
