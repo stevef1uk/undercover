@@ -1,35 +1,37 @@
 (function () {
   'use strict';
 
-  var STAGES = ['New', 'Qualified', 'Proposal', 'Negotiation', 'Won', 'Lost'];
-  var OPEN_STAGES = ['New', 'Qualified', 'Proposal', 'Negotiation'];
-  var THEME_KEY = 'crm-theme';
-  var state = { user: null, deals: [], organizations: [] };
-  var searchTimer = null;
+  var state = { view: 'dashboard', orgs: [], stages: [] };
 
   function $(id) { return document.getElementById(id); }
-
-  function esc(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  function money(n) { return '$' + Number(n || 0).toLocaleString('en-US'); }
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+  function arr(v) { return Array.isArray(v) ? v : []; }
+  function qs(p) {
+    var parts = [];
+    Object.keys(p).forEach(function (k) {
+      if (p[k]) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(p[k]));
     });
+    return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function request(method, url, body) {
+  function api(method, url, body) {
     var opts = { method: method, credentials: 'same-origin', headers: {} };
     if (body !== undefined) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
-    return fetch(url, opts).then(function (res) {
-      return res.text().then(function (text) {
+    return fetch(url, opts).then(function (r) {
+      return r.text().then(function (t) {
         var data = null;
-        if (text) {
-          try { data = JSON.parse(text); } catch (e) { data = text; }
-        }
-        if (!res.ok) {
-          var err = new Error((data && data.error) ? data.error : ('HTTP ' + res.status));
-          err.status = res.status;
+        try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
+        if (!r.ok) {
+          var err = new Error((data && data.error) || ('HTTP ' + r.status));
+          err.status = r.status;
           throw err;
         }
         return data;
@@ -37,394 +39,209 @@
     });
   }
 
-  function money(cents) {
-    return '$' + (Number(cents || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  function showApp(loggedIn) {
+    $('login-view').classList.toggle('hidden', loggedIn);
+    $('app-shell').classList.toggle('hidden', !loggedIn);
   }
 
-  function initials(name) {
-    var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-    var out = parts.slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join('');
-    return out || '??';
+  function showView(name) {
+    state.view = name;
+    document.querySelectorAll('.view').forEach(function (v) {
+      v.classList.toggle('hidden', v.id !== 'view-' + name);
+    });
+    document.querySelectorAll('.nav-link').forEach(function (l) {
+      l.classList.toggle('active', l.getAttribute('data-view') === name);
+    });
+    var loaders = {
+      dashboard: loadDashboard,
+      organizations: loadOrgs,
+      contacts: loadContacts,
+      deals: loadDeals,
+      pipeline: loadPipeline
+    };
+    if (loaders[name]) loaders[name]();
   }
 
-  function show(el, visible) {
-    if (el) el.classList.toggle('hidden', !visible);
+  // ---- Auth ----
+
+  function enterApp(user) {
+    user = user || {};
+    $('user-menu-name').textContent = user.name || user.email || '';
+    showApp(true);
+    return loadLookups().then(function () { showView(state.view); });
   }
 
-  // ---------- Theme ----------
-
-  function applyTheme(theme) {
-    var t = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-    var btn = $('theme-toggle');
-    if (btn) btn.textContent = t === 'dark' ? 'Light' : 'Dark';
+  function onLogin(ev) {
+    ev.preventDefault();
+    var err = $('login-error');
+    err.textContent = '';
+    api('POST', '/api/auth/login', {
+      email: $('login-email').value,
+      password: $('login-password').value
+    }).then(function (user) {
+      $('login-password').value = '';
+      return enterApp(user);
+    }).catch(function (e) {
+      err.textContent = e.status === 401 ? 'Invalid email or password' : (e.message || 'Sign-in failed');
+    });
   }
 
-  function initTheme() {
-    var saved = null;
-    try { saved = window.localStorage.getItem(THEME_KEY); } catch (e) { saved = null; }
-    applyTheme(saved || 'light');
+  function onSignout() {
+    api('POST', '/api/auth/logout').catch(function () {}).then(function () {
+      $('user-menu').classList.add('hidden');
+      showApp(false);
+    });
   }
 
   function toggleTheme() {
     var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    try { window.localStorage.setItem(THEME_KEY, next); } catch (e) { /* storage unavailable */ }
-    applyTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    $('theme-toggle').textContent = next === 'dark' ? 'Light' : 'Dark';
   }
 
-  // ---------- Views & auth shell ----------
+  // ---- Lookups ----
 
-  function setView(name) {
-    var views = ['dashboard', 'organizations', 'contacts', 'deals', 'pipeline'];
-    views.forEach(function (v) {
-      show($('view-' + v), name === v);
-    });
-    views.forEach(function (v) {
-      var el = $('nav-' + v);
-      if (el) el.classList.toggle('active', v === name);
-    });
-    if (name === 'pipeline') renderPipeline();
-    if (name === 'dashboard') renderDashboard();
-  }
-
-  function showLogin(message) {
-    show($('app-shell'), false);
-    show($('login-view'), true);
-    var err = $('login-error');
-    if (err) err.textContent = message || '';
-  }
-
-  function showApp() {
-    show($('login-view'), false);
-    show($('app-shell'), true);
-    var name = (state.user && (state.user.name || state.user.email)) || '';
-    var btn = $('user-menu-button');
-    if (btn) btn.textContent = initials(name);
-    var nameEl = $('user-menu-name');
-    if (nameEl) nameEl.textContent = name;
-    setView('dashboard');
-  }
-
-  function checkSession() {
-    initTheme();
-    return request('GET', '/api/auth/me').then(function (user) {
-      state.user = user;
-      return loadAll().then(showApp);
-    }).catch(function () {
-      state.user = null;
-      showLogin('');
-    });
-  }
-
-  function submitLogin(e) {
-    e.preventDefault();
-    var payload = {
-      email: $('login-email').value.trim(),
-      password: $('login-password').value
-    };
-    request('POST', '/api/auth/login', payload).then(function (user) {
-      state.user = user;
-      return loadAll().then(showApp);
-    }).catch(function (err) {
-      showLogin(err.message || 'Sign in failed');
-    });
-  }
-
-  function signOut() {
-    request('POST', '/api/auth/logout').catch(function () { /* ignore */ }).then(function () {
-      state.user = null;
-      state.deals = [];
-      state.organizations = [];
-      show($('user-menu'), false);
-      showLogin('');
-    });
-  }
-
-  // ---------- Data ----------
-
-  function loadDeals() {
-    return request('GET', '/api/deals').then(function (data) {
-      state.deals = Array.isArray(data) ? data : [];
-    });
-  }
-
-  function loadOrganizations() {
-    return request('GET', '/api/organizations').then(function (data) {
-      state.organizations = Array.isArray(data) ? data : [];
-    }).catch(function () { state.organizations = []; });
-  }
-
-  function orgName(id) {
-    var o = state.organizations.filter(function (x) { return String(x.id) === String(id); })[0];
-    return o ? o.name : '';
-  }
-
-  function loadAll() {
-    return Promise.all([loadDeals(), loadOrganizations()]).then(function () {
-      renderDashboard();
-      renderPipeline();
-    });
-  }
-
-  // ---------- Dashboard ----------
-
-  function renderDashboard() {
-    var expected = 0;
-    var wonMonth = 0;
-    var now = new Date();
-    var totals = {};
-    STAGES.forEach(function (s) { totals[s] = 0; });
-
-    state.deals.forEach(function (d) {
-      var stage = d.stage || 'New';
-      var amount = Number(d.value_cents || 0);
-      if (totals[stage] === undefined) totals[stage] = 0;
-      totals[stage] += amount;
-      if (OPEN_STAGES.indexOf(stage) !== -1) expected += amount;
-      if (stage === 'Won' && d.closed_at) {
-        var c = new Date(d.closed_at);
-        if (c.getFullYear() === now.getFullYear() && c.getMonth() === now.getMonth()) {
-          wonMonth += amount;
-        }
-      }
-    });
-
-    var expEl = $('dash-expected-revenue');
-    if (expEl) expEl.textContent = money(expected);
-    var wonEl = $('dash-won-month');
-    if (wonEl) wonEl.textContent = money(wonMonth);
-
-    renderFollowups();
-
-    var list = $('dash-stage-totals');
-    if (list) {
-      list.innerHTML = Object.keys(totals).map(function (s) {
-        return '<li><span class="stage-name">' + esc(s) + '</span> ' +
-          '<span class="stage-amount">' + money(totals[s]) + '</span></li>';
+  function fillSelect(sel, items, valueKey, labelKey, emptyLabel) {
+    var cur = sel.value;
+    sel.innerHTML = (emptyLabel ? '<option value="">' + esc(emptyLabel) + '</option>' : '') +
+      items.map(function (it) {
+        return '<option value="' + esc(it[valueKey]) + '">' + esc(it[labelKey]) + '</option>';
       }).join('');
-    }
+    sel.value = cur;
   }
 
-  // Follow-ups: open activities with a follow_up date. Overdue = before today,
-  // upcoming = today or later. Populates #dash-overdue and #dash-upcoming.
-  function renderFollowups() {
-    var overdueEl = $('dash-overdue');
-    var upcomingEl = $('dash-upcoming');
-    if (!overdueEl && !upcomingEl) return;
-    request('GET', '/api/activities').then(function (acts) {
-      var today = new Date().toISOString().slice(0, 10);
-      var overdue = [];
-      var upcoming = [];
-      (Array.isArray(acts) ? acts : []).forEach(function (a) {
-        var due = a.follow_up || a.followUp || '';
-        if (!due || a.done) return;
-        var day = String(due).slice(0, 10);
-        if (day < today) overdue.push(a);
-        else upcoming.push(a);
-      });
-      function row(a) {
-        var due = String(a.follow_up || a.followUp || '').slice(0, 10);
-        return '<li>' + esc(a.description || a.type || 'Activity') +
-          ' <span class="due-date">' + esc(due) + '</span></li>';
-      }
-      if (overdueEl) overdueEl.innerHTML = overdue.map(row).join('');
-      if (upcomingEl) upcomingEl.innerHTML = upcoming.map(row).join('');
-    }).catch(function () {
-      if (overdueEl) overdueEl.innerHTML = '';
-      if (upcomingEl) upcomingEl.innerHTML = '';
-    });
+  function loadLookups() {
+    return Promise.all([api('GET', '/api/organizations'), api('GET', '/api/stages')]).then(function (res) {
+      state.orgs = arr(res[0]);
+      state.stages = arr(res[1]);
+      fillSelect($('contact-org-filter'), state.orgs, 'id', 'name', 'All organizations');
+      fillSelect($('contact-org'), state.orgs, 'id', 'name', 'None');
+      fillSelect($('deal-org-select'), state.orgs, 'id', 'name', 'None');
+      fillSelect($('deal-stage-filter'), state.stages, 'name', 'name', 'All stages');
+      fillSelect($('deal-stage'), state.stages, 'name', 'name', '');
+    }).catch(function () {});
   }
 
-  // ---------- Pipeline (6 columns, drag and drop) ----------
+  // ---- Dashboard ----
 
-  function moveDeal(id, stage) {
-    var d = state.deals.filter(function (x) { return String(x.id) === String(id); })[0];
-    if (!d || d.stage === stage) return;
-    var body = {
-      name: d.name || d.title || ('Deal ' + d.id),
-      stage: stage,
-      value_cents: d.value_cents || 0,
-      organization_id: d.organization_id || null
-    };
-    request('PUT', '/api/deals/' + encodeURIComponent(id), body).then(function () {
-      return loadDeals();
-    }).then(function () {
-      renderPipeline();
-      renderDashboard();
-    }).catch(function () {
-      renderPipeline();
-    });
+  function followup(f) {
+    return '<li>' + esc(f.title || f.subject || f.deal_name || 'Follow-up') + '</li>';
   }
 
-  function renderPipeline() {
-    var board = $('pipeline-board');
-    if (!board) return;
-    board.innerHTML = '';
-    STAGES.forEach(function (stage) {
-      var col = document.createElement('div');
-      col.className = 'pipeline-column';
-      col.setAttribute('data-stage', stage);
-
-      var header = document.createElement('h3');
-      header.textContent = stage;
-      col.appendChild(header);
-
-      col.addEventListener('dragover', function (e) {
-        e.preventDefault();
-        col.classList.add('drop-target');
-      });
-      col.addEventListener('dragleave', function () { col.classList.remove('drop-target'); });
-      col.addEventListener('drop', function (e) {
-        e.preventDefault();
-        col.classList.remove('drop-target');
-        var id = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
-        if (id) moveDeal(id, stage);
-      });
-
-      state.deals.filter(function (d) { return (d.stage || 'New') === stage; })
-        .forEach(function (d) {
-          var card = document.createElement('div');
-          card.className = 'deal-card';
-          card.setAttribute('draggable', 'true');
-          card.setAttribute('data-deal-id', d.id);
-          card.innerHTML =
-            '<div class="deal-title">' + esc(d.name || d.title || ('Deal #' + d.id)) + '</div>' +
-            '<div class="deal-amount">' + money(d.value_cents) + '</div>' +
-            '<div class="deal-org">' + esc(orgName(d.organization_id)) + '</div>' +
-            '<div class="deal-attribution">Created by ' + esc(d.created_by || '—') +
-            (d.updated_by ? ' · Updated by ' + esc(d.updated_by) : '') + '</div>';
-          card.addEventListener('dragstart', function (e) {
-            if (e.dataTransfer) {
-              e.dataTransfer.setData('text/plain', String(d.id));
-              e.dataTransfer.effectAllowed = 'move';
-            }
-          });
-          card.addEventListener('click', function () { openDealEditor(d); });
-          col.appendChild(card);
-        });
-
-      board.appendChild(col);
-    });
-  }
-
-  // ---------- Top-bar search (debounced, grouped dropdown) ----------
-
-  function renderSearchResults(groups) {
-    var list = $('search-results');
-    if (!list) return;
-    var html = Object.keys(groups).map(function (group) {
-      var items = groups[group].map(function (item) {
-        return '<li class="search-item">' + esc(item.label || item.name || item.title || '') + '</li>';
+  function loadDashboard() {
+    return api('GET', '/api/dashboard').then(function (d) {
+      d = d || {};
+      $('dash-expected-revenue').textContent = money(d.expected_revenue);
+      $('dash-won-month').textContent = money(d.won_this_month);
+      $('dash-open-value').textContent = money(d.open_pipeline_value);
+      $('dash-open-count').textContent = String(d.open_deals || 0);
+      $('dash-stage-totals').innerHTML = arr(d.stage_breakdown).map(function (s) {
+        return '<li>' + esc(s.stage) + ': ' + money(s.value) + '</li>';
       }).join('');
-      return items ? '<li class="search-group">' + esc(group) + '</li>' + items : '';
-    }).join('');
-    list.innerHTML = html;
-    show(list, html !== '');
+      $('dash-overdue').innerHTML = arr(d.overdue_followups).map(followup).join('');
+      $('dash-upcoming').innerHTML = arr(d.upcoming_followups).map(followup).join('');
+    }).catch(function () {});
   }
 
-  function runSearch(q) {
-    if (!q) {
-      show($('search-results'), false);
-      return;
-    }
-    request('GET', '/api/search?q=' + encodeURIComponent(q)).then(function (data) {
-      var groups = { Contacts: [], Organizations: [], Deals: [] };
-      if (data && typeof data === 'object') {
-        groups.Contacts = Array.isArray(data.contacts) ? data.contacts : [];
-        groups.Organizations = Array.isArray(data.organizations) ? data.organizations : [];
-        groups.Deals = Array.isArray(data.deals) ? data.deals : [];
-      }
-      renderSearchResults(groups);
-    }).catch(function () {
-      show($('search-results'), false);
-    });
+  // ---- Organizations ----
+
+  function loadOrgs() {
+    return api('GET', '/api/organizations' + qs({ q: $('org-filter').value })).then(function (list) {
+      state.orgs = arr(list);
+      $('org-table-body').innerHTML = state.orgs.map(function (o) {
+        return '<tr><td>' + esc(o.name) + '</td><td>' + esc(o.industry) + '</td><td>' +
+          esc(o.created_by) + '</td><td>' + esc(o.updated_by) + '</td><td>' +
+          '<button type="button" class="org-edit" data-id="' + esc(o.id) + '">Edit</button> ' +
+          '<button type="button" class="org-delete" data-id="' + esc(o.id) + '">Delete</button></td></tr>';
+      }).join('');
+    }).catch(function () {});
   }
 
-  function onSearchInput(e) {
-    var q = e.target.value.trim();
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(function () { runSearch(q); }, 300);
-  }
-
-  // ---------- Bootstrap ----------
-
-  function bind(id, event, handler) {
-    var el = $(id);
-    if (el) el.addEventListener(event, handler);
-  }
-
-  function openDealEditor(d) {
-    var dialog = $('deal-dialog');
-    if (!dialog) return;
-    var nameInput = $('deal-name');
-    if (nameInput) nameInput.value = d.name || d.title || '';
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-  }
-
-  function openContactForm() {
-    var form = $('contact-form');
-    if (!form) return;
-    if ($('contact-id')) $('contact-id').value = '';
-    if ($('contact-name-input')) $('contact-name-input').value = '';
-    if ($('contact-email')) $('contact-email').value = '';
-    show(form, true);
-  }
-
-  function closeContactForm() {
-    show($('contact-form'), false);
-  }
+  // ---- Contacts ----
 
   function loadContacts() {
-    return request('GET', '/api/contacts').then(function (rows) {
-      var body = $('contact-table-body');
-      if (!body) return;
-      var list = Array.isArray(rows) ? rows : [];
-      body.innerHTML = list.map(function (c) {
-        return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.email) + '</td></tr>';
-      }).join('');
-    }).catch(function () { /* leave table as-is on load failure */ });
+    return api('GET', '/api/contacts' + qs({ q: $('contact-filter').value, org_id: $('contact-org-filter').value }))
+      .then(function (list) {
+        $('contact-table-body').innerHTML = arr(list).map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.email) + '</td><td>' +
+            esc(c.org_name || '') + '</td><td>' + esc(c.created_by) + '</td><td>' +
+            esc(c.updated_by) + '</td><td>' +
+            '<button type="button" class="contact-delete" data-id="' + esc(c.id) + '">Delete</button></td></tr>';
+        }).join('');
+      }).catch(function () {});
   }
 
-  function saveContact(e) {
-    if (e) e.preventDefault();
-    var name = $('contact-name-input') ? $('contact-name-input').value.trim() : '';
-    var email = $('contact-email') ? $('contact-email').value.trim() : '';
-    if (!name) return;
-    request('POST', '/api/contacts', { name: name, email: email }).then(function () {
-      closeContactForm();
-      return loadContacts();
-    }).catch(function () { /* keep form open on error */ });
+  // ---- Deals ----
+
+  function loadDeals() {
+    return api('GET', '/api/deals' + qs({ q: $('deal-filter').value, stage: $('deal-stage-filter').value }))
+      .then(function (list) {
+        $('deal-table-body').innerHTML = arr(list).map(function (d) {
+          return '<tr><td>' + esc(d.name) + '</td><td>' + esc(d.stage) + '</td><td>' + money(d.value) +
+            '</td><td>' + esc(d.org_name || '') + '</td><td>' + esc(d.created_by) + '</td><td>' +
+            esc(d.updated_by) + '</td><td>' +
+            '<button type="button" class="deal-delete" data-id="' + esc(d.id) + '">Delete</button></td></tr>';
+        }).join('');
+      }).catch(function () {});
+  }
+
+  // ---- Pipeline ----
+
+  function loadPipeline() {
+    return api('GET', '/api/pipeline').then(function (p) {
+      p = p || {};
+      $('pipeline-open-value').textContent = money(p.open_pipeline_value);
+      $('pipeline-expected-value').textContent = money(p.expected_revenue);
+      $('pipeline-board').innerHTML = arr(p.stages).map(function (s) {
+        var items = arr(s.deals).map(function (d) {
+          return '<li>' + esc(d.name) + ' <small>' + money(d.value) + '</small></li>';
+        }).join('');
+        return '<div class="pipeline-column"><h3>' + esc(s.name) + '</h3><ul>' + items + '</ul></div>';
+      }).join('');
+    }).catch(function () {});
+  }
+
+  // ---- Search ----
+
+  function runSearch() {
+    var q = $('global-search').value.trim();
+    var list = $('search-results');
+    if (!q) {
+      list.classList.add('hidden');
+      list.innerHTML = '';
+      return;
+    }
+    api('GET', '/api/search' + qs({ q: q })).then(function (res) {
+      list.innerHTML = arr(res).map(function (r) {
+        return '<li>' + esc(r.type) + ': ' + esc(r.name) + '</li>';
+      }).join('');
+      list.classList.remove('hidden');
+    }).catch(function () {});
+  }
+
+  // ---- Wiring ----
+
+  function bindEvents() {
+    $('login-form').addEventListener('submit', onLogin);
+    $('signout-button').addEventListener('click', onSignout);
+    $('user-menu-button').addEventListener('click', function () {
+      $('user-menu').classList.toggle('hidden');
+    });
+    $('theme-toggle').addEventListener('click', toggleTheme);
+    $('global-search').addEventListener('input', runSearch);
+    document.querySelectorAll('.nav-link').forEach(function (l) {
+      l.addEventListener('click', function () { showView(l.getAttribute('data-view')); });
+    });
+    $('org-filter').addEventListener('input', loadOrgs);
+    $('contact-filter').addEventListener('input', loadContacts);
+    $('contact-org-filter').addEventListener('change', loadContacts);
+    $('deal-filter').addEventListener('input', loadDeals);
+    $('deal-stage-filter').addEventListener('change', loadDeals);
   }
 
   function init() {
-    bind('login-form', 'submit', submitLogin);
-    bind('contact-new', 'click', openContactForm);
-    bind('contact-cancel', 'click', closeContactForm);
-    bind('contact-form', 'submit', saveContact);
-    bind('nav-contacts', 'click', function () { setView('contacts'); loadContacts(); });
-    bind('signout-button', 'click', signOut);
-    bind('theme-toggle', 'click', toggleTheme);
-    bind('nav-dashboard', 'click', function () { setView('dashboard'); });
-    bind('nav-organizations', 'click', function () { setView('organizations'); });
-    bind('nav-contacts', 'click', function () { setView('contacts'); });
-    bind('nav-deals', 'click', function () { setView('deals'); });
-    bind('nav-pipeline', 'click', function () { setView('pipeline'); });
-    bind('global-search', 'input', onSearchInput);
-    bind('global-search', 'keydown', function (e) {
-      if (e.key === 'Escape') {
-        e.target.value = '';
-        show($('search-results'), false);
-      }
-    });
-    bind('user-menu-button', 'click', function () {
-      var menu = $('user-menu');
-      var open = menu && menu.classList.contains('hidden');
-      show(menu, open);
-      var btn = $('user-menu-button');
-      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-    checkSession();
+    bindEvents();
+    api('GET', '/api/auth/me').then(enterApp).catch(function () { showApp(false); });
   }
 
   if (document.readyState === 'loading') {
