@@ -3,91 +3,116 @@
 ## Requirements → tests
 
 ### auth-and-attribution
-Requirement: U1–U8 teammate sign-in, salted password hashing, opaque session cookies, auth guard on /api/* except /api/health, created_by/updated_by attribution, stage probabilities 5/20/40/70/100/0.
+Requirement: Salted password hashing and opaque session cookies for teammate sign-in (U1–U3).
 Level: unit
 Test file: accountable/internal/auth/auth_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- Password hash verifies the correct password and rejects a wrong one
-- Two hashes of the same password differ (unique salt)
-- Unknown or expired session token resolves to no teammate
+- Correct password verifies; wrong password is rejected.
+- Two hashes of the same password differ (salted).
+- Unknown session token resolves to no teammate.
 Assertions:
-- VerifyPassword(correct) is true; VerifyPassword(wrong) is false
-- Two hashes of one password are not equal
-- Unknown token yields no user from UserFromContext
+- VerifyPassword with the correct password is true; with a wrong password is false.
+- HashPassword called twice on the same input returns different strings.
 
 ### auth-and-attribution
-Requirement: U1–U8 store validation, stage-to-probability rule in UpdateDeal, attribution columns on create and update.
+Requirement: Store validation, stage-probability rule (New 5, Qualified 20, Proposal 40, Negotiation 70, Won 100, Lost 0), and created_by and updated_by attribution (U4–U8).
 Level: unit
 Test file: accountable/internal/store/store_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- UpdateDeal with a changed stage stores the stage default probability
-- UpdateDeal with an unchanged stage stores the supplied probability
-- Name length, stage set, status set, valueCents >= 0, probability 0–100, activity type set are enforced
-- Create and update record created_by and updated_by
+- UpdateDeal with changed stage stores the stage default and ignores the supplied probability.
+- UpdateDeal with unchanged stage stores the supplied probability.
+- Empty name, unknown stage, negative valueCents, probability outside 0-100, unknown activity type are rejected.
+- Created and updated records carry the acting teammate ID.
 Assertions:
-- Stored probability equals 5/20/40/70/100/0 for New/Qualified/Proposal/Negotiation/Won/Lost
-- Invalid input returns an error and writes no row
-- created_by and updated_by equal the acting teammate ID
+- Won stores 100, Lost stores 0, Proposal stores 40.
+- Invalid input returns a non-nil error and writes no row.
 
 ### auth-and-attribution
-Requirement: /api/auth/login, logout and me; auth guard; /api/health public; 400/404/204 contract.
+Requirement: Auth routes, auth guard, and health endpoint per the SPEC HTTP table (U1–U8).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: auth-and-attribution
 Scenarios:
-- Valid login returns 200 and sets accountable_session
-- Invalid login returns 401 with the exact error body
-- Logout returns 204 and clears the cookie
-- Protected /api/* without a session returns 401; /api/health returns 200
+- Login with valid credentials returns 200 with id, email, name, initials and sets accountable_session.
+- Login with bad credentials returns 401 with error "invalid email or password".
+- Logout returns 204 and clears the cookie; auth me returns 401 without a session.
+- Unauthenticated organizations list returns 401; health returns 200 with status ok.
+- Create returns 201, validation failure 400, unknown id 404, delete 204.
 Assertions:
-- Status codes and JSON bodies match the SPEC HTTP table
-- Set-Cookie contains accountable_session
+- Status codes match the SPEC HTTP table exactly.
+- Error bodies decode to an error key with a non-empty message.
 
 ### search-and-dashboard-api
-Requirement: K1–K3 and H1–H3 global search (case-insensitive substring, max 10 per category, non-null arrays) and enriched dashboard KPIs.
+Requirement: Case-insensitive substring search capped at 10 per category with non-null arrays (K1–K3).
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
 Bead ID: closed
 Phase: search-and-dashboard-api
 Scenarios:
-- Search matches names case-insensitively across organizations, contacts, deals
-- Empty categories return [] not null; more than 10 matches are capped at 10
-- Expected revenue rounds half-up over open deals only
-- Overdue and upcoming follow-ups split on today's date; done activities are excluded
+- Search query "acme" matches "Acme Corp" case-insensitively.
+- More than 10 matches in one category returns exactly 10.
+- No matches returns an empty array for each category, not null.
 Assertions:
-- Keys organizations, contacts, deals are present and non-null
-- Dashboard values equal figures computed from seeded fixtures
+- Response has organizations, contacts and deals keys holding arrays.
+- Each array length is at most 10.
+
+### search-and-dashboard-api
+Requirement: Enriched dashboard with expected revenue, won this month, stage totals, overdue and upcoming follow-ups (H1–H3).
+Level: integration
+Test file: accountable/internal/api/handlers_test.go
+Bead ID: closed
+Phase: search-and-dashboard-api
+Scenarios:
+- Expected revenue sums rounded value cents times probability, divided by 100, over open deals, excluding Won and Lost.
+- Won this month counts only Won deals closed in the current month.
+- Overdue follow-ups are undone activities dated before today; upcoming are today or later; done activities are excluded.
+Assertions:
+- Response includes expected revenue, won this month, stage breakdown, overdue and upcoming keys.
+- Half-up rounding is applied on the whole-number example.
 
 ### week1-ui
-Requirement: N1–N7, T1–T6, P1–P6, K4–K6 sign-in view, user menu, theme toggle, top-bar search, tables, pipeline board and dashboard in index.html, app.js and style.css.
+Requirement: Sign-in view, initials menu with theme toggle and Sign out, top-bar search with 300ms debounce, attribution display, and enriched dashboard and pipeline (N1–N7, T1–T6, P1–P6, H4–H6).
 Level: ui
 Test file: accountable/e2e/navigation.spec.ts
-Bead ID: crm-9y5, crm-3e1, crm-wwu
+Bead ID: pending (no open bead owns accountable/e2e/navigation.spec.ts; it is delivered by week1-e2e)
 Phase: week1-ui
 Scenarios:
-- Clicking each of the five nav items switches the visible section and marks it active
-- Typing a query into top-bar search shows matching results in the DOM
-- Submitting sign-in with valid credentials shows the initials menu
+- Submitting valid credentials in the sign-in form reveals the app shell and the initials menu.
+- Typing in the top-bar search shows matching results only after the 300ms debounce.
+- Clicking the theme toggle changes the theme attribute on the root element.
+- Clicking Sign out returns to the sign-in view.
 Assertions:
-- Section visibility and aria-current change after a real click
-- DOM contains search results after a real type action
-- No uncaught console or page errors (Q2)
+- After submit, the sign-in form is absent from the DOM and the nav is visible.
+- No uncaught console or page errors occur during these flows (Q2).
 
 ### week1-e2e
-Requirement: Q1–Q4 and the Week 1 browser flows against a live server on port 8080.
+Requirement: Playwright suite drives the live server on port 8080 through sign-in and every Week 1 flow with real click and type actions and DOM or API checks (Q1–Q4).
 Level: ui
-Test file: accountable/e2e/dashboard.spec.ts
+Test file: accountable/e2e/auth.spec.ts
 Bead ID: pending
 Phase: week1-e2e
 Scenarios:
-- Dashboard numbers change after a deal or activity is created
-- Deal stage change through the pipeline moves the card and the list reflects it
-- Activity created on a contact appears in its timeline and as a follow-up
+- Valid sign-in opens the dashboard; invalid credentials show "invalid email or password".
+- Sign out removes accountable_session and returns to sign-in.
+- harness.spec.ts asserts the baseURL and the webServer entry from the config.
 Assertions:
-- Real click, type or submit precedes every DOM or API state check
-- Playwright run exits 0 with zero console errors
+- Visible error text matches the 401 error body.
+- Session cookie is set after login and removed after sign out.
+
+### week1-e2e
+Requirement: Search, navigation, section CRUD, and dashboard change flows (N1–N7, K4–K6, T1–T6, P1–P6).
+Level: ui
+Test file: accountable/e2e/search.spec.ts
+Bead ID: pending
+Phase: week1-e2e
+Scenarios:
+- Typing a query into the top-bar search returns organizations, contacts and deals.
+- Creating a deal or activity changes the Dashboard numbers.
+Assertions:
+- Result rows appear in the DOM after the debounce.
+- Dashboard values change after the create action.
