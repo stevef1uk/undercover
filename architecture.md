@@ -115,6 +115,7 @@ delivery_phases:
       - accountable/internal/store/schema.go
       - accountable/internal/store/store.go
       - accountable/internal/store/store_test.go
+      - accountable/internal/api/handlers_test.go
       - accountable/internal/api/handlers.go
       - accountable/cmd/server/main.go
     qa_verify_command: 'cd accountable && go mod tidy && go test ./...'
@@ -123,6 +124,7 @@ delivery_phases:
       accountable/internal/store/store.go: [accountable/internal/store/schema.go]
       accountable/internal/api/handlers.go: [accountable/internal/store/store.go]
       accountable/cmd/server/main.go: [accountable/internal/api/handlers.go]
+      accountable/internal/api/handlers_test.go: [accountable/internal/api/handlers.go]
   - id: full-api
     title: full-api
     spec_focus: full-api
@@ -178,6 +180,8 @@ Each heading below is a delivery phase ID from the canonical `delivery_phases` b
 ### foundation
 
 Module `accountable/go.mod`, schema `accountable/internal/store/schema.go`, package-level store functions in `accountable/internal/store/store.go`, the Organizations and Contacts HTTP API (list, create, update, delete, including `PUT /api/organizations/{id}` and `PUT /api/contacts/{id}`) in `accountable/internal/api/handlers.go`, and the server in `accountable/cmd/server/main.go` serving `/` and `/static/{file}`. Verified by `cd accountable && go mod tidy && go test ./...`.
+
+Route tests for this phase live in `accountable/internal/api/handlers_test.go`. They cover the Organizations and Contacts list, create, update and delete routes, their status codes and `error` JSON bodies, and static serving of `/static/{file}` with 404 for missing files and rejection of paths containing `..`. The full-api phase extends the same shared file with Deals and Activities tests. The file is not duplicated.
 
 ### full-api
 

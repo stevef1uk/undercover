@@ -39,6 +39,7 @@
           "accountable/internal/store/schema.go",
           "accountable/internal/store/store.go",
           "accountable/internal/store/store_test.go",
+          "accountable/internal/api/handlers_test.go",
           "accountable/internal/api/handlers.go",
           "accountable/cmd/server/main.go"
         ],
@@ -50,6 +51,9 @@
           ],
           "accountable/internal/api/handlers.go": [
             "accountable/internal/store/store.go"
+          ],
+          "accountable/internal/api/handlers_test.go": [
+            "accountable/internal/api/handlers.go"
           ],
           "accountable/internal/store/store.go": [
             "accountable/internal/store/schema.go"
@@ -133,10 +137,7 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "full-api",
-    "completed_phase_ids": [
-      "foundation"
-    ],
+    "active_phase_id": "foundation",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
     "min_plan_bytes": 800,
