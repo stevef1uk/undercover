@@ -2,13 +2,13 @@
 
 ## Requirements → tests
 
-Setup-only phases core-ui and pipeline-activities have no test-file rows here. Their verification is their qa_verify_command. Browser rows for those UI sections are owned by hardening-e2e.
+Setup-only phases core-ui and pipeline-activities have no test-file rows here. Their verification is their qa_verify_command (go test, node --check, grep contract). Browser behaviour for their UI sections is owned by hardening-e2e.
 
 ### foundation
 Requirement: Organizations and Contacts store validation and CRUD per SPEC Store API and validation rules.
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: crm-lcc
+Bead ID: crm-lcc (completed; not in open bd list --limit=0 )
 Phase: foundation
 Scenarios:
 - Create organization then list returns the record
@@ -23,7 +23,7 @@ Assertions:
 Requirement: Organizations and Contacts HTTP routes return 201, 200, 204, 400 or 404 with error JSON bodies per the SPEC HTTP table.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending-planner (no open bead in bd list --limit=0 owns handlers_test.go; Planner must create an owner bead)
+Bead ID: completed (foundation phase owns this required_file; no open bead; go test ./... passes)
 Phase: foundation
 Scenarios:
 - Organizations and Contacts CRUD via httptest on a temporary SQLite DB initialised by InitSchema
@@ -36,7 +36,7 @@ Assertions:
 Requirement: Static serving returns 200 for the root page and for files under web, 404 for missing files, and rejects paths containing two dots.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending-planner (same owner gap as above)
+Bead ID: completed (same owner as the Organizations and Contacts route row above)
 Phase: foundation
 Scenarios:
 - Root page request returns 200 with index.html
@@ -49,7 +49,7 @@ Assertions:
 Requirement: Deals and Activities store CRUD; UpdateDeal sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) on stage change and stores the supplied value when the stage is unchanged.
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: crm-jii
+Bead ID: crm-jii (completed; not in open bd list)
 Phase: full-api
 Scenarios:
 - CreateDeal defaults stage to New with probability 10
@@ -64,7 +64,7 @@ Assertions:
 Requirement: Deals and Activities HTTP routes return the SPEC status codes and JSON shapes.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending-planner (same owner gap as foundation handlers_test.go)
+Bead ID: completed (full-api phase; handlers_test.go is a full-api required_file; no open bead; go test ./... passes)
 Phase: full-api
 Scenarios:
 - Deals and Activities list, create, update, delete via httptest
