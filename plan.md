@@ -2,21 +2,22 @@
 
 Phase: foundation. Required files: accountable/go.mod, accountable/internal/store/schema.go, accountable/internal/store/store.go, accountable/internal/api/handlers.go, accountable/cmd/server/main.go.
 
-Bead IDs from this session's bd list --limit=0 : crm-yjz (go.mod, open), crm-22e (schema.go, closed), crm-jii (store.go, closed), crm-d4j (handlers.go, in_progress), crm-8x8 (main.go, open). No new beads are created. If schema.go or store.go on disk does not match the shapes below, planning sync reopens its closed bead.
+Bead IDs come from bd list --limit=0 in this session: crm-yjz (accountable/go.mod), crm-22e (accountable/internal/store/schema.go), crm-jii (accountable/internal/store/store.go), crm-d4j (accountable/internal/api/handlers.go), crm-8x8 (accountable/cmd/server/main.go). No new beads are created. Each polecat must overwrite any existing file that contradicts the shapes below.
 
-## Test-gate resolution (handlers.go)
+## Review fixes (go.mod drift and missing main.go)
 
-Handler tests must not call os.Chdir. handlers.go declares `var WebDir = "web"`. The `/` and `/static/{file}` handlers read from `filepath.Join(WebDir, ...)`. handlers_test.go (covered by crm-d4j) sets WebDir to a t.TempDir() fixture holding index.html and static.txt, and restores the previous value with t.Cleanup.
+- The go.mod on disk declares `go 1.26.1` and `modernc.org/sqlite`. That contradicts SPEC.md. The crm-yjz polecat must replace the whole file with `module accountable`, `go 1.22`, and `require github.com/mattn/go-sqlite3 v1.14.22`, with no modernc.org entries.
+- accountable/cmd/server/main.go does not exist on disk. crm-8x8 creates it per the wiring order in architecture.md.
 
 ## Bead map
 
 ### crm-yjz: accountable/go.mod
-- Scope: module `accountable`, `go 1.22`, `require github.com/mattn/go-sqlite3 v1.14.22`. No modernc.org/sqlite entries.
+- Scope: module `accountable`, `go 1.22`, `require github.com/mattn/go-sqlite3 v1.14.22`. No modernc.org/sqlite entries and no go 1.26 directive.
 - Architecture: Module section of SPEC.md.
 - Interfaces: module path `accountable`; go directive `1.22`.
 - Depends on: <none>
 - Consumed by: accountable/internal/store/schema.go, accountable/internal/store/store.go, accountable/internal/api/handlers.go, accountable/cmd/server/main.go
-- Acceptance: first line `module accountable`; go directive 1.22; sqlite driver resolves after `go mod tidy`.
+- Acceptance: first line is `module accountable`; go directive is 1.22; sqlite driver resolves after `go mod tidy`.
 - Verify: cd accountable && go mod tidy && go test ./...
 
 ### crm-22e: accountable/internal/store/schema.go
@@ -29,17 +30,17 @@ Handler tests must not call os.Chdir. handlers.go declares `var WebDir = "web"`.
 - Verify: cd accountable && go mod tidy && go test ./...
 
 ### crm-jii: accountable/internal/store/store.go
-- Scope: `var DB *sql.DB` and the Organization and Contact functions only, with validation. No CREATE TABLE and no struct declarations. Deal and Activity functions belong to full-api.
+- Scope: `var DB *sql.DB` plus the Organization and Contact functions only, with validation. No CREATE TABLE and no struct declarations.
 - Architecture: Store API section of SPEC.md; signatures in architecture.md.
 - Interfaces: ListOrganizations, CreateOrganization, UpdateOrganization, DeleteOrganization, ListContacts(ctx, status), CreateContact, UpdateContact, DeleteContact, with the exact SPEC signatures.
 - Depends on: accountable/internal/store/schema.go
 - Consumed by: accountable/internal/api/handlers.go, accountable/cmd/server/main.go
-- Acceptance: organization and contact names non-empty, at most 200 runes; contact status in lead, qualified, customer; empty status lists all; missing rows return a not-found error.
+- Acceptance: organization and contact names are non-empty and at most 200 runes; contact status is lead, qualified or customer; empty status lists all; missing rows return a not-found error.
 - Verify: cd accountable && go mod tidy && go test ./...
 
 ### crm-d4j: accountable/internal/api/handlers.go
-- Scope: handlers and a `RegisterRoutes` helper for the foundation routes below. Declares `var WebDir = "web"`. No SQL text and no DB variable.
-- Architecture: HTTP table in SPEC.md; HTTP + entrypoint integration in architecture.md.
+- Scope: handlers and a `RegisterRoutes` helper for the foundation routes. Declares `var WebDir = "web"`. No SQL text and no DB variable.
+- Architecture: HTTP table in SPEC.md; HTTP and entrypoint integration in architecture.md.
 - Interfaces: foundation handlers plus `RegisterRoutes`.
 - Depends on: accountable/internal/store/store.go
 - Consumed by: accountable/cmd/server/main.go
@@ -62,20 +63,20 @@ Handler tests must not call os.Chdir. handlers.go declares `var WebDir = "web"`.
 - Exported symbols: schema.go exports the four structs and InitSchema; store.go exports DB and the Organization and Contact functions; handlers.go exports RegisterRoutes and WebDir; main.go exports main.
 - Wiring: open accountable.db, InitSchema, set store.DB, RegisterRoutes on http.DefaultServeMux, then http.ListenAndServe(":8080", nil).
 
-### SPEC HTTP routes (full paths)
+### SPEC HTTP routes (full paths, verbatim from SPEC.md)
 
-Foundation registers these routes, verbatim from SPEC.md:
-- GET /
-- GET /static/{file}
-- GET /api/organizations
-- POST /api/organizations
-- PUT /api/organizations/{id}
-- DELETE /api/organizations/{id}
-- GET /api/contacts?status=
-- POST /api/contacts
-- PUT /api/contacts/{id}
-- DELETE /api/contacts/{id}
+Foundation (phase foundation, handled by crm-d4j and wired by crm-8x8):
+- GET `/` returns 200 with accountable/web/index.html
+- GET `/static/{file}` returns 200 or 404
+- GET `/api/organizations` returns 200
+- POST `/api/organizations` returns 201 or 400
+- PUT `/api/organizations/{id}` returns 200, 400 or 404
+- DELETE `/api/organizations/{id}` returns 204 or 404
+- GET `/api/contacts?status=` returns 200
+- POST `/api/contacts` returns 201 or 400
+- PUT `/api/contacts/{id}` returns 200, 400 or 404
+- DELETE `/api/contacts/{id}` returns 204 or 404
 
-Full-api contract only (not implemented in this phase):
-- GET /api/deals, POST /api/deals, PUT /api/deals/{id}, DELETE /api/deals/{id}
-- GET /api/activities?contact_id=&deal_id=, POST /api/activities, PUT /api/activities/{id}, DELETE /api/activities/{id}
+Full-api (deferred to phase full-api, not implemented here):
+- GET `/api/deals`, POST `/api/deals`, PUT `/api/deals/{id}`, DELETE `/api/deals/{id}`
+- GET `/api/activities?contact_id=&deal_id=`, POST `/api/activities`, PUT `/api/activities/{id}`, DELETE `/api/activities/{id}`
