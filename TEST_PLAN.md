@@ -3,27 +3,29 @@
 ## Requirements → tests
 
 ### foundation
-Requirement: Organizations and Contacts HTTP API (list, create, PUT update, delete) with 400/404 error bodies; server serves / and /static/{file} and rejects paths containing "..".
+Requirement: Organizations and Contacts store API (list, create, update, delete) with validation: organization name non-empty and at most 200 runes; contact name non-empty and at most 200 runes; contact status in {lead, qualified, customer}; InitSchema creates the schema and all CREATE TABLE DDL lives only in schema.go.
 Level: integration
-Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
+Test file: accountable/internal/store/store_test.go
+Bead ID: crm-lcc
 Phase: foundation
 Scenarios:
-- GET /api/organizations returns 200 JSON array; POST returns 201; PUT returns 200; DELETE returns 204; unknown id returns 404.
-- POST /api/organizations with empty name or name over 200 runes returns 400.
-- POST and PUT /api/contacts with status outside {lead, qualified, customer} return 400.
-- GET /api/contacts?status=lead returns only lead contacts.
-- GET /static/{file} returns 200 for a file under web/, 404 for a missing file, and any path containing ".." is rejected.
+- CreateOrganization with empty name returns an error; a 200-rune name succeeds and a 201-rune name fails.
+- CreateOrganization then ListOrganizations returns the row with a non-empty RFC3339 UTC created_at.
+- UpdateOrganization changes the stored fields; DeleteOrganization on an unknown id returns a not-found error.
+- CreateContact and UpdateContact reject status values outside {lead, qualified, customer}.
+- ListContacts with status "lead" returns only lead contacts; status "" returns all contacts.
+- InitSchema on a temporary SQLite file is idempotent when called twice.
 Assertions:
-- Status codes match the SPEC HTTP table exactly.
-- Error bodies decode to an object with a non-empty string key "error".
-- Decoded JSON values match request values (id, name, status, organization_id, created_at in RFC3339 UTC).
+- Returned values match the inputs (name, status, organization_id, created_at).
+- Validation errors are non-nil and name the rule that failed.
+- Each test uses an isolated temporary database and sets store.DB.
+- HTTP status and error-body behaviour for these routes is asserted by the full-api handlers_test.go rows, not here.
 
 ### full-api
 Requirement: Deals and Activities CRUD; a stage change sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) and ignores the supplied probability; an unchanged stage stores the supplied probability.
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: closed
+Bead ID: pending
 Phase: full-api
 Scenarios:
 - POST /api/deals with no stage yields stage New and probability 10 with status 201.
@@ -33,6 +35,7 @@ Scenarios:
 - GET /api/activities?contact_id=&deal_id= returns newest first and is filtered by the query.
 - POST /api/activities with type outside {note, call, email} or empty description returns 400.
 - PUT /api/activities/{id} updates done; DELETE returns 204; unknown id returns 404.
+- Organizations and Contacts HTTP routes: list 200, create 201, PUT 200, DELETE 204, unknown id 404; static /static/{file} returns 404 for a missing file and rejects paths containing "..".
 Assertions:
 - Decoded deal.probability equals the stage table value after a stage change.
 - Decoded deal.value_cents equals the request value.
