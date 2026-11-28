@@ -33,7 +33,8 @@
       "accountable/e2e/dashboard.spec.ts",
       "accountable/internal/auth/auth_test.go",
       "accountable/internal/store/store_test.go",
-      "accountable/internal/api/handlers_test.go"
+      "accountable/internal/api/handlers_test.go",
+      "accountable/e2e/harness.spec.ts"
     ],
     "delivery_phases": [
       {
@@ -106,14 +107,18 @@
         "title": "week1-e2e-harness",
         "required_files": [
           "accountable/package.json",
-          "accountable/playwright.config.ts"
+          "accountable/playwright.config.ts",
+          "accountable/e2e/harness.spec.ts"
         ],
-        "qa_verify_command": "cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version",
+        "qa_verify_command": "cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list",
         "depends_on": [
           "week1-ui"
         ],
         "spec_focus": "week1-e2e",
         "file_dependencies": {
+          "accountable/e2e/harness.spec.ts": [
+            "accountable/playwright.config.ts"
+          ],
           "accountable/playwright.config.ts": [
             "accountable/package.json"
           ]

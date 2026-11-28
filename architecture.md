@@ -42,6 +42,7 @@ Runtime launch command (verbatim from SPEC):
 - accountable/web/style.css
 - accountable/package.json
 - accountable/playwright.config.ts
+- accountable/e2e/harness.spec.ts
 - accountable/e2e/auth.spec.ts
 - accountable/e2e/search.spec.ts
 - accountable/e2e/navigation.spec.ts
@@ -166,10 +167,12 @@ delivery_phases:
     required_files:
       - accountable/package.json
       - accountable/playwright.config.ts
-    qa_verify_command: 'cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version'
+      - accountable/e2e/harness.spec.ts
+    qa_verify_command: 'cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list'
     depends_on: [week1-ui]
     file_dependencies:
       accountable/playwright.config.ts: [accountable/package.json]
+      accountable/e2e/harness.spec.ts: [accountable/playwright.config.ts]
   - id: week1-e2e
     title: week1-e2e
     spec_focus: week1-e2e
@@ -206,10 +209,8 @@ Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-ins
 Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display and enriched dashboard and pipeline. Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`.
 
 ### week1-e2e-harness
-Setup-only phase: this phase owns no Playwright spec or test file in TEST_PLAN.md. Its acceptance proves only the manifest and config (`npx playwright --version`). Every spec, including `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts`, belongs to the week1-e2e phase. Its bead IDs stay pending until planning creates them.
 
-Create `accountable/package.json` and `accountable/playwright.config.ts` with the Playwright dependency and `baseURL: 'http://localhost:8080'`. The config starts the server through a `webServer` entry that runs `cd accountable && go run ./cmd/server`. Verified by `cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version`.
-
+This phase owns the harness test file `accountable/e2e/harness.spec.ts`. The spec asserts that `accountable/playwright.config.ts` sets `baseURL` to `http://localhost:8080` and declares a `webServer` entry that runs `cd accountable && go run ./cmd/server`, so the harness is proven by a real Playwright test rather than a manifest check alone. Create `accountable/package.json` and `accountable/playwright.config.ts` with the Playwright dependency. Verified by `cd accountable && npm install --ignore-scripts --no-audit --no-fund && npx playwright --version && npx playwright test e2e/harness.spec.ts --list`. Every feature spec, including `accountable/e2e/auth.spec.ts` and `accountable/e2e/search.spec.ts`, belongs to the week1-e2e phase.
 ### week1-e2e
 
 Add `accountable/e2e/auth.spec.ts`, `accountable/e2e/search.spec.ts` and update the existing Playwright specs (`navigation`, `organizations`, `contacts`, `deals`, `pipeline`, `activities`, `dashboard`) to sign in and verify Week 1 requirements with real click/type actions followed by DOM or API state checks. Verified by `cd accountable && go test ./... && npx playwright test`.
