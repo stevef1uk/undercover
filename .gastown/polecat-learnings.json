@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Test review lesson: Root cause: Test case `TestListActivitiesNewestFirst` requires activities to be ordered by `happened_at` (newest firs...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T09:58:52Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: Root cause: Implementation of store.ListActivities and corresponding HTTP handler listActivities ignores contract requirements...",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T11:40:24Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T11:46:53Z"
     }
   ]
 }
