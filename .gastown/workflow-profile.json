@@ -26,7 +26,9 @@
       "accountable/e2e/deals.spec.ts",
       "accountable/e2e/pipeline.spec.ts",
       "accountable/e2e/activities.spec.ts",
-      "accountable/e2e/dashboard.spec.ts"
+      "accountable/e2e/dashboard.spec.ts",
+      "accountable/internal/store/store_test.go",
+      "accountable/internal/api/handlers_test.go"
     ],
     "delivery_phases": [
       {
@@ -36,6 +38,7 @@
           "accountable/go.mod",
           "accountable/internal/store/schema.go",
           "accountable/internal/store/store.go",
+          "accountable/internal/store/store_test.go",
           "accountable/internal/api/handlers.go",
           "accountable/cmd/server/main.go"
         ],
@@ -58,13 +61,19 @@
         "title": "full-api",
         "required_files": [
           "accountable/internal/api/handlers.go",
+          "accountable/internal/api/handlers_test.go",
           "accountable/internal/store/store.go"
         ],
         "qa_verify_command": "cd accountable && go test ./...",
         "depends_on": [
           "foundation"
         ],
-        "spec_focus": "full-api"
+        "spec_focus": "full-api",
+        "file_dependencies": {
+          "accountable/internal/api/handlers_test.go": [
+            "accountable/internal/api/handlers.go"
+          ]
+        }
       },
       {
         "id": "core-ui",
@@ -124,11 +133,7 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "core-ui",
-    "completed_phase_ids": [
-      "foundation",
-      "full-api"
-    ],
+    "active_phase_id": "foundation",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
     "min_plan_bytes": 800,

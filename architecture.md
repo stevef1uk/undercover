@@ -30,7 +30,9 @@ Runtime launch command (verbatim from SPEC):
 - accountable/cmd/server/main.go
 - accountable/internal/store/schema.go
 - accountable/internal/store/store.go
+- accountable/internal/store/store_test.go
 - accountable/internal/api/handlers.go
+- accountable/internal/api/handlers_test.go
 - accountable/web/index.html
 - accountable/web/app.js
 - accountable/web/style.css
@@ -112,6 +114,7 @@ delivery_phases:
       - accountable/go.mod
       - accountable/internal/store/schema.go
       - accountable/internal/store/store.go
+      - accountable/internal/store/store_test.go
       - accountable/internal/api/handlers.go
       - accountable/cmd/server/main.go
     qa_verify_command: 'cd accountable && go mod tidy && go test ./...'
@@ -125,9 +128,12 @@ delivery_phases:
     spec_focus: full-api
     required_files:
       - accountable/internal/api/handlers.go
+      - accountable/internal/api/handlers_test.go
       - accountable/internal/store/store.go
     qa_verify_command: 'cd accountable && go test ./...'
     depends_on: [foundation]
+    file_dependencies:
+      accountable/internal/api/handlers_test.go: [accountable/internal/api/handlers.go]
   - id: core-ui
     title: core-ui
     spec_focus: core-ui
@@ -203,13 +209,13 @@ The Playwright suite lives in `accountable/e2e/` and is configured by `accountab
 
 Selectors use `getByRole`, `getByText` and `getByLabel`. Interactive assertions require a real click, submit or type action followed by a DOM or API state check. At least one test fails if a major section is absent from the DOM.
 
-Integration coverage: `accountable/internal/api/handlers.go` is exercised through Go `net/http/httptest` tests against an in-memory or temporary SQLite database initialised with `InitSchema`. The full verification command is `cd accountable && go test ./... && npx playwright test`.
+Integration coverage: `accountable/internal/api/handlers_test.go` exercises `accountable/internal/api/handlers.go` through Go `net/http/httptest` tests against an in-memory or temporary SQLite database initialised with `InitSchema`. The full verification command is `cd accountable && go test ./... && npx playwright test`.
 
 ## Integration and testing
 
 Test strategy: three layers. Go unit and handler tests run with `cd accountable && go test ./...`. Syntax checks of the browser script run with `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`. Playwright end-to-end tests run last, against a live server, with `cd accountable && go test ./... && npx playwright test`.
 
-Unit test structure: tests live beside the code they cover. `accountable/internal/store/store.go` is tested for validation rules (name length, stage set, status set, `valueCents >= 0`, probability 0-100, activity type set) and for the stage-to-probability rule in `UpdateDeal`. Each test opens a temporary SQLite file, calls `InitSchema`, and assigns `store.DB`. `accountable/internal/api/handlers.go` is tested with `net/http/httptest`, covering every route in the HTTP table: 201 or 200 on success, 400 on validation failure, 404 on unknown id, 204 on delete, and `{"error":"..."}` bodies. Static serving is tested for a 404 on missing files and rejection of paths containing `..`.
+Unit test structure: tests live beside the code they cover. `accountable/internal/store/store_test.go` tests `accountable/internal/store/store.go` for validation rules (name length, stage set, status set, `valueCents >= 0`, probability 0-100, activity type set) and for the stage-to-probability rule in `UpdateDeal`. Each test opens a temporary SQLite file, calls `InitSchema`, and assigns `store.DB`. `accountable/internal/api/handlers_test.go` tests `accountable/internal/api/handlers.go` with `net/http/httptest`, covering every route in the HTTP table: 201 or 200 on success, 400 on validation failure, 404 on unknown id, 204 on delete, and `{"error":"..."}` bodies. Static serving is tested for a 404 on missing files and rejection of paths containing `..`.
 
 Runtime smoke test: start the server with `cd accountable && go run ./cmd/server`, confirm the log line `listening on :8080`, then request `GET /` and `GET /api/organizations` and expect 200. The Playwright suite in `accountable/e2e/` repeats this path through the browser.
 
@@ -226,7 +232,7 @@ Gates owned by core-ui (these are the test files and commands for core-ui UI row
 | Organizations and Contacts tables | `accountable/web/app.js` | `node --check accountable/web/app.js` |
 | Deals table | `accountable/web/app.js` | `node --check accountable/web/app.js` |
 | Dashboard summary numbers | `accountable/web/app.js` | `node --check accountable/web/app.js` |
-| Backend contract used by the UI | Go handler tests in `accountable/internal/api/handlers.go` | `cd accountable && go test ./...` |
+| Backend contract used by the UI | Go handler tests in `accountable/internal/api/handlers_test.go` (owned by full-api; core-ui owns no test file) | `cd accountable && go test ./...` (backend gate only) |
 
 Browser behaviour for these rows is verified in the hardening-e2e phase. The owning specs are:
 
