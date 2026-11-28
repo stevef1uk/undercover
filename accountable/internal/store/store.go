@@ -301,10 +301,10 @@ func ptrID(n sql.NullInt64) *int64 {
 
 // stageProbability maps each deal stage to its default probability (percent).
 var stageProbability = map[string]int{
-	"New":         10,
-	"Qualified":   25,
-	"Proposal":    50,
-	"Negotiation": 75,
+	"New":         5,
+	"Qualified":   20,
+	"Proposal":    40,
+	"Negotiation": 70,
 	"Won":         100,
 	"Lost":        0,
 }

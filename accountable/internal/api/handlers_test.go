@@ -15,10 +15,38 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"accountable/internal/auth"
 	"accountable/internal/store"
 )
 
+// testToken is the session cookie value attached by doRequest. openTestDB sets it.
+var testToken string
+
 var dbSeq atomic.Int64
+
+// seedTestSession inserts a teammate and a session, storing the token in testToken.
+func seedTestSession(t *testing.T, db *sql.DB) {
+	t.Helper()
+	hash, err := auth.HashPassword("password123")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	res, err := db.Exec(
+		`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`,
+		"Test User", "test@accountable.local", hash, "2025-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	uid, err := res.LastInsertId()
+	if err != nil {
+		t.Fatalf("user id: %v", err)
+	}
+	token, err := auth.CreateSession(context.Background(), db, uid)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	testToken = token
+}
 
 // chdirModuleRoot moves the working directory to the module root (accountable/)
 // so the default webDir ("web") resolves. Tests run in internal/api, so climb two levels.
@@ -56,6 +84,7 @@ func openTestDB(t *testing.T) {
 	}
 	prev := store.DB
 	store.DB = db
+	seedTestSession(t, db)
 	t.Cleanup(func() {
 		store.DB = prev
 		_ = db.Close()
@@ -65,6 +94,9 @@ func openTestDB(t *testing.T) {
 func doRequest(mux *http.ServeMux, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	if testToken != "" {
+		req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: testToken})
+	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
@@ -271,8 +303,8 @@ func TestUpdateDealStageChangeSetsStageProbability(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT %s: status = %d (body: %s)", path, rec.Code, rec.Body.String())
 	}
-	if p, _ := decodeMap(t, rec.Body.String())["probability"].(float64); p != 50 {
-		t.Fatalf("probability after stage Proposal = %v, want 50", p)
+	if p, _ := decodeMap(t, rec.Body.String())["probability"].(float64); p != 40 {
+		t.Fatalf("probability after stage Proposal = %v, want 40", p)
 	}
 }
 

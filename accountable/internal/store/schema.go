@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // Organization is a company tracked in the CRM.
@@ -99,13 +100,49 @@ var schemaStatements = []string{
 	)`,
 }
 
+// extraStatements adds the Week 1 teammate and session tables.
+var extraStatements = []string{
+	`CREATE TABLE IF NOT EXISTS users (
+		id            INTEGER PRIMARY KEY AUTOINCREMENT,
+		name          TEXT NOT NULL,
+		email         TEXT NOT NULL UNIQUE,
+		password_hash TEXT NOT NULL,
+		created_at    TEXT NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS sessions (
+		token      TEXT PRIMARY KEY,
+		user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		created_at TEXT NOT NULL,
+		expires_at TEXT NOT NULL
+	)`,
+}
+
+// attributionAlters adds created_by/updated_by columns. SQLite has no
+// ADD COLUMN IF NOT EXISTS, so InitSchema ignores "duplicate column" errors.
+var attributionAlters = []string{
+	`ALTER TABLE organizations ADD COLUMN created_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE organizations ADD COLUMN updated_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE contacts ADD COLUMN created_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE contacts ADD COLUMN updated_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE deals ADD COLUMN created_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE deals ADD COLUMN updated_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE activities ADD COLUMN created_by INTEGER REFERENCES users(id)`,
+	`ALTER TABLE activities ADD COLUMN updated_by INTEGER REFERENCES users(id)`,
+}
+
 // InitSchema creates all tables if they do not already exist. It is safe to call repeatedly.
 func InitSchema(db *sql.DB) error {
 	if db == nil {
 		return fmt.Errorf("init schema: nil database")
 	}
-	for _, stmt := range schemaStatements {
+	all := append(append([]string{}, schemaStatements...), extraStatements...)
+	for _, stmt := range all {
 		if _, err := db.Exec(stmt); err != nil {
+			return fmt.Errorf("init schema: %w", err)
+		}
+	}
+	for _, stmt := range attributionAlters {
+		if _, err := db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column name") {
 			return fmt.Errorf("init schema: %w", err)
 		}
 	}

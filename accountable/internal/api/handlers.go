@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"accountable/internal/auth"
 	"accountable/internal/store"
 )
 
@@ -21,28 +22,33 @@ var webDir = "web"
 // RegisterRoutes wires the foundation routes (index, static files,
 // organizations and contacts) onto mux.
 func RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/health", healthHandler)
+	mux.HandleFunc("POST /api/auth/login", loginHandler)
+	mux.HandleFunc("POST /api/auth/logout", logoutHandler)
+	mux.HandleFunc("GET /api/auth/me", requireAuth(meHandler))
+
 	mux.HandleFunc("GET /{$}", serveIndex)
 	mux.HandleFunc("GET /static/{file}", serveStatic)
 
-	mux.HandleFunc("GET /api/organizations", listOrganizations)
-	mux.HandleFunc("POST /api/organizations", createOrganization)
-	mux.HandleFunc("PUT /api/organizations/{id}", updateOrganization)
-	mux.HandleFunc("DELETE /api/organizations/{id}", deleteOrganization)
+	mux.HandleFunc("GET /api/organizations", requireAuth(listOrganizations))
+	mux.HandleFunc("POST /api/organizations", requireAuth(createOrganization))
+	mux.HandleFunc("PUT /api/organizations/{id}", requireAuth(updateOrganization))
+	mux.HandleFunc("DELETE /api/organizations/{id}", requireAuth(deleteOrganization))
 
-	mux.HandleFunc("GET /api/contacts", listContacts)
-	mux.HandleFunc("POST /api/contacts", createContact)
-	mux.HandleFunc("PUT /api/contacts/{id}", updateContact)
-	mux.HandleFunc("DELETE /api/contacts/{id}", deleteContact)
+	mux.HandleFunc("GET /api/contacts", requireAuth(listContacts))
+	mux.HandleFunc("POST /api/contacts", requireAuth(createContact))
+	mux.HandleFunc("PUT /api/contacts/{id}", requireAuth(updateContact))
+	mux.HandleFunc("DELETE /api/contacts/{id}", requireAuth(deleteContact))
 
-	mux.HandleFunc("GET /api/deals", listDeals)
-	mux.HandleFunc("POST /api/deals", createDeal)
-	mux.HandleFunc("PUT /api/deals/{id}", updateDeal)
-	mux.HandleFunc("DELETE /api/deals/{id}", deleteDeal)
+	mux.HandleFunc("GET /api/deals", requireAuth(listDeals))
+	mux.HandleFunc("POST /api/deals", requireAuth(createDeal))
+	mux.HandleFunc("PUT /api/deals/{id}", requireAuth(updateDeal))
+	mux.HandleFunc("DELETE /api/deals/{id}", requireAuth(deleteDeal))
 
-	mux.HandleFunc("GET /api/activities", listActivities)
-	mux.HandleFunc("POST /api/activities", createActivity)
-	mux.HandleFunc("PUT /api/activities/{id}", updateActivity)
-	mux.HandleFunc("DELETE /api/activities/{id}", deleteActivity)
+	mux.HandleFunc("GET /api/activities", requireAuth(listActivities))
+	mux.HandleFunc("POST /api/activities", requireAuth(createActivity))
+	mux.HandleFunc("PUT /api/activities/{id}", requireAuth(updateActivity))
+	mux.HandleFunc("DELETE /api/activities/{id}", requireAuth(deleteActivity))
 }
 
 type crmContactIn struct {
@@ -170,10 +176,10 @@ func updateDeal(w http.ResponseWriter, r *http.Request) {
 
 // dealStageProbability mirrors the store's stage-to-probability rule (percent).
 var dealStageProbability = map[string]int{
-	"New":         10,
-	"Qualified":   25,
-	"Proposal":    50,
-	"Negotiation": 75,
+	"New":         5,
+	"Qualified":   20,
+	"Proposal":    40,
+	"Negotiation": 70,
 	"Won":         100,
 	"Lost":        0,
 }
@@ -319,6 +325,79 @@ func deleteActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// healthHandler reports liveness. It is public and needs no session.
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+type loginIn struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// loginHandler verifies credentials, creates a session and sets the session cookie.
+func loginHandler(w http.ResponseWriter, r *http.Request) {
+	var in loginIn
+	if err := decodeJSON(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if store.DB == nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	u, token, err := auth.Login(r.Context(), store.DB, in.Email, in.Password)
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	auth.SetSessionCookie(w, token)
+	writeJSON(w, http.StatusOK, u)
+}
+
+// logoutHandler deletes the current session and clears the cookie.
+func logoutHandler(w http.ResponseWriter, r *http.Request) {
+	if store.DB != nil {
+		if err := auth.DeleteSession(r.Context(), store.DB, auth.SessionToken(r)); err != nil {
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+	}
+	auth.ClearSessionCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// meHandler returns the user attached to the request by requireAuth.
+func meHandler(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
+// requireAuth rejects requests without a valid session cookie using 401 and
+// otherwise attaches the authenticated user to the request context.
+func requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if store.DB == nil {
+			writeError(w, http.StatusUnauthorized, "not signed in")
+			return
+		}
+		u, err := auth.UserBySession(r.Context(), store.DB, auth.SessionToken(r))
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "not signed in")
+			return
+		}
+		next(w, r.WithContext(auth.WithUser(r.Context(), u)))
+	}
 }
 
 type errorBody struct {
