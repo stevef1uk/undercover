@@ -143,11 +143,12 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "pipeline-activities",
+    "active_phase_id": "hardening-e2e",
     "completed_phase_ids": [
       "foundation",
       "full-api",
-      "core-ui"
+      "core-ui",
+      "pipeline-activities"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
