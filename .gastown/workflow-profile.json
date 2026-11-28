@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-28T08:17:26Z",
+  "generated_at": "2026-11-28T08:22:07Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
@@ -10,78 +10,69 @@
     "qa_verify_command": "",
     "test_runner": "npm",
     "required_files": [
-      "accountable/Sign-in, multi-user, dark mode, mobile layout, AI features, email/calendar integrations, custom pipeline stages, import/numbers.",
+      "accountable/go.mod",
       "accountable/cmd/server/main.go",
-      "accountable/e2e/contacts.spec.ts",
-      "accountable/e2e/deals.spec.ts",
-      "accountable/e2e/activities.spec.ts",
-      "accountable/e2e/dashboard.spec.ts",
       "accountable/internal/store/schema.go",
       "accountable/internal/store/store.go",
       "accountable/internal/api/handlers.go",
-      "accountable/require github.com/mattn/v1.14.22",
-      "accountable/go.mod",
-      "accountable/playwright.config.ts",
-      "accountable/package.json",
-      "accountable/1.22",
-      "accountable/schema.go",
-      "accountable/store.go",
-      "accountable/\"New\".",
-      "accountable/*sql.DB",
-      "accountable/simplicity.",
-      "accountable/main.",
-      "accountable/directory.",
-      "accountable/db.",
-      "accountable/routes.",
-      "accountable/:8080.",
-      "accountable/column.",
-      "accountable/verifiable.",
-      "accountable/functional.",
-      "accountable/navigation.spec.ts",
-      "accountable/organizations.spec.ts",
-      "accountable/pipeline.spec.ts",
       "accountable/web/index.html",
       "accountable/web/app.js",
       "accountable/web/style.css",
-      "accountable/| GET | / | 200, web/index.html",
-      "accountable/| activities.spec.ts | Can log an activity against a contact or deal. Activity appears in the relevant timeline/activities.spec.ts",
-      "accountable/| contacts.spec.ts | Status filter works. Can create/edit/contacts.spec.ts",
-      "accountable/| dashboard.spec.ts | Dashboard loads. Shows pipeline value, open deal count, follow-ups, and recent activity. Numbers update after creating a deal/dashboard.spec.ts",
-      "accountable/| deals.spec.ts | Can create/edit/deals.spec.ts"
+      "accountable/playwright.config.ts",
+      "accountable/package.json",
+      "accountable/e2e/navigation.spec.ts",
+      "accountable/e2e/organizations.spec.ts",
+      "accountable/e2e/contacts.spec.ts",
+      "accountable/e2e/deals.spec.ts",
+      "accountable/e2e/pipeline.spec.ts",
+      "accountable/e2e/activities.spec.ts",
+      "accountable/e2e/dashboard.spec.ts"
     ],
     "delivery_phases": [
       {
-        "id": "http-api-internal",
-        "title": "HTTP API (Internal Layer",
-        "required_files": null,
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
-      },
-      {
-        "id": "sign-in-multi-user-dark-mode-mobile-layout-ai-features-email",
-        "title": "Sign-In, Multi-User, Dark Mode, Mobile Layout, AI Features, Email Layer",
+        "id": "foundation",
+        "title": "foundation",
         "required_files": [
-          "accountable/Sign-in, multi-user, dark mode, mobile layout, AI features, email/calendar integrations, custom pipeline stages, import/numbers."
+          "accountable/go.mod",
+          "accountable/cmd/server/main.go",
+          "accountable/internal/store/schema.go",
+          "accountable/internal/store/store.go",
+          "accountable/internal/api/handlers.go"
         ],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
+        "qa_verify_command": "cd accountable && go build ./...",
+        "spec_focus": "foundation\n\nModule (`accountable/go.mod`), schema (`accountable/internal/store/schema.go`), package-level store functions (`accountable/internal/store/store.go`), full HTTP API for Organizations + Contacts (list/create/update/delete, including `PUT /api/organizations/{id}` and `PUT /api/contacts/{id}` in `accountable/internal/api/handlers.go`), and server (`accountable/cmd/server/main.go`) serving `/` and `/static/{file}` (verify: `cd accountable && go mod tidy && go test ./...`)"
       },
       {
-        "id": "store-api-internal",
-        "title": "Store API (Internal Layer",
-        "required_files": null,
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
+        "id": "full-api",
+        "title": "full-api",
+        "required_files": [],
+        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
+        "spec_focus": "full-api\n\nComplete CRUD for Deals and Activities in `accountable/internal/api/handlers.go`; stage change updates probability per the `UpdateDeal` rule; all API endpoints return correct status codes and JSON (verify: `cd accountable && go test ./...`)"
       },
       {
-        "id": "cmd",
-        "title": "Cmd Layer",
+        "id": "core-ui",
+        "title": "core-ui",
         "required_files": [
-          "accountable/cmd/server/main.go"
+          "accountable/web/index.html",
+          "accountable/web/app.js",
+          "accountable/web/style.css"
         ],
-        "qa_verify_command": "cd accountable && go build ./..."
+        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
+        "spec_focus": "core-ui\n\nCore SPA in `accountable/web/index.html`, `accountable/web/app.js`, and `accountable/web/style.css`: navigation between the five sections, Organizations and Contacts tables (list/create/edit/delete), Deals table, and Dashboard summary numbers (verify: `cd accountable && go test ./...`)"
       },
       {
-        "id": "e2e",
-        "title": "E2e Layer",
+        "id": "pipeline-activities",
+        "title": "pipeline-activities",
+        "required_files": [],
+        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'",
+        "spec_focus": "pipeline-activities\n\nPipeline board with six columns and drag-and-drop stage changes, create deal from pipeline column, activity logging and follow-up display on Dashboard, late open deals visually highlighted in `accountable/web/index.html`, `accountable/web/app.js`, `accountable/web/style.css` (verify: `cd accountable && go test ./...`)"
+      },
+      {
+        "id": "hardening-e2e",
+        "title": "hardening-e2e",
         "required_files": [
+          "accountable/playwright.config.ts",
+          "accountable/package.json",
           "accountable/e2e/navigation.spec.ts",
           "accountable/e2e/organizations.spec.ts",
           "accountable/e2e/contacts.spec.ts",
@@ -90,113 +81,11 @@
           "accountable/e2e/activities.spec.ts",
           "accountable/e2e/dashboard.spec.ts"
         ],
-        "qa_verify_command": "cd accountable/e2e && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "internal",
-        "title": "Internal Layer",
-        "required_files": [
-          "accountable/internal/store/schema.go",
-          "accountable/internal/store/store.go",
-          "accountable/internal/api/handlers.go"
-        ],
-        "qa_verify_command": "cd accountable && go build ./..."
-      },
-      {
-        "id": "playwrightconfigts-with-baseurl-http",
-        "title": "Playwright.Config.Ts With BaseURL: 'Http: Layer",
-        "required_files": [
-          "accountable/playwright.config.ts with baseURL: 'http:/playwright.config.ts"
-        ],
-        "qa_verify_command": "cd accountable/playwright.config.ts with baseURL: 'http: && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "require-githubcom",
-        "title": "Require Github.Com Layer",
-        "required_files": [
-          "accountable/require github.com/mattn/v1.14.22"
-        ],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
-      },
-      {
-        "id": "setup",
-        "title": "Setup and Root Files",
-        "required_files": [
-          "accountable/go.mod",
-          "accountable/playwright.config.ts",
-          "accountable/package.json",
-          "accountable/1.22",
-          "accountable/schema.go",
-          "accountable/store.go",
-          "accountable/\"New\".",
-          "accountable/*sql.DB",
-          "accountable/simplicity.",
-          "accountable/main.",
-          "accountable/directory.",
-          "accountable/db.",
-          "accountable/routes.",
-          "accountable/:8080.",
-          "accountable/column.",
-          "accountable/verifiable.",
-          "accountable/functional.",
-          "accountable/navigation.spec.ts",
-          "accountable/organizations.spec.ts",
-          "accountable/pipeline.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "web",
-        "title": "Web Layer",
-        "required_files": [
-          "accountable/web/index.html",
-          "accountable/web/app.js",
-          "accountable/web/style.css"
-        ],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
-      },
-      {
-        "id": "get",
-        "title": "| GET |  Layer",
-        "required_files": [
-          "accountable/| GET | / | 200, web/index.html"
-        ],
-        "qa_verify_command": "cd accountable && echo 'verify ok (no automated tests for this phase)'"
-      },
-      {
-        "id": "activitiesspects-can-log-an-activity-against-a-contact-or-deal-activity-appears-in-the-relevant-timeline",
-        "title": "| Activities.Spec.Ts | Can Log An Activity Against A Contact Or Deal. Activity Appears In The Relevant Timeline Layer",
-        "required_files": [
-          "accountable/| activities.spec.ts | Can log an activity against a contact or deal. Activity appears in the relevant timeline/activities.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable/| activities.spec.ts | Can log an activity against a contact or deal. Activity appears in the relevant timeline && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "contactsspects-status-filter-works-can-create",
-        "title": "| Contacts.Spec.Ts | Status Filter Works. Can Create Layer",
-        "required_files": [
-          "accountable/| contacts.spec.ts | Status filter works. Can create/edit/contacts.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable/| contacts.spec.ts | Status filter works. Can create/edit && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "dashboardspects-dashboard-loads-shows-pipeline-value-open-deal-count-follow-ups-and-recent-activity-numbers-update-after-creating-a-deal",
-        "title": "| Dashboard.Spec.Ts | Dashboard Loads. Shows Pipeline Value, Open Deal Count, Follow-Ups, And Recent Activity. Numbers Update After Creating A Deal Layer",
-        "required_files": [
-          "accountable/| dashboard.spec.ts | Dashboard loads. Shows pipeline value, open deal count, follow-ups, and recent activity. Numbers update after creating a deal/dashboard.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable/| dashboard.spec.ts | Dashboard loads. Shows pipeline value, open deal count, follow-ups, and recent activity. Numbers update after creating a deal && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
-      },
-      {
-        "id": "dealsspects-can-create",
-        "title": "| Deals.Spec.Ts | Can Create Layer",
-        "required_files": [
-          "accountable/| deals.spec.ts | Can create/edit/deals.spec.ts"
-        ],
-        "qa_verify_command": "cd accountable/| deals.spec.ts | Can create/edit && npm install --ignore-scripts --prefer-offline --no-audit --no-fund && npx playwright test"
+        "qa_verify_command": "cd accountable && npm install --ignore-scripts && npx playwright test",
+        "spec_focus": "hardening-e2e\n\nFull Playwright suite (`accountable/package.json`, `accountable/playwright.config.ts`, `accountable/e2e/navigation.spec.ts`, `accountable/e2e/organizations.spec.ts`, `accountable/e2e/contacts.spec.ts`, `accountable/e2e/deals.spec.ts`, `accountable/e2e/pipeline.spec.ts`, `accountable/e2e/activities.spec.ts`, `accountable/e2e/dashboard.spec.ts`), empty states, error handling, and polish (verify: `cd accountable && go test ./... && npx playwright test`)"
       }
     ],
-    "active_phase_id": "sign-in-multi-user-dark-mode-mobile-layout-ai-features-email",
+    "active_phase_id": "foundation",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
     "min_plan_bytes": 800,
