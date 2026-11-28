@@ -213,3 +213,27 @@ Unit test structure: tests live beside the code they cover. `accountable/interna
 
 Runtime smoke test: start the server with `cd accountable && go run ./cmd/server`, confirm the log line `listening on :8080`, then request `GET /` and `GET /api/organizations` and expect 200. The Playwright suite in `accountable/e2e/` repeats this path through the browser.
 
+
+## UI requirement test ownership
+
+This section resolves the core-ui test-ownership gap. The core-ui phase owns only the files in its `required_files`: `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css`. It owns no Playwright spec. The browser specs under `accountable/e2e/` belong to the hardening-e2e phase and must not be cited as core-ui test files.
+
+Gates owned by core-ui (these are the test files and commands for core-ui UI rows):
+
+| Requirement | Test file (owned by core-ui) | Gate command |
+|-------------|------------------------------|--------------|
+| Navigation between five sections | `accountable/web/index.html` | `grep -qi dashboard accountable/web/index.html` plus the organizations, contacts, deals and pipeline markers |
+| Organizations and Contacts tables | `accountable/web/app.js` | `node --check accountable/web/app.js` |
+| Deals table | `accountable/web/app.js` | `node --check accountable/web/app.js` |
+| Dashboard summary numbers | `accountable/web/app.js` | `node --check accountable/web/app.js` |
+| Backend contract used by the UI | Go handler tests in `accountable/internal/api/handlers.go` | `cd accountable && go test ./...` |
+
+Browser behaviour for these rows is verified in the hardening-e2e phase. The owning specs are:
+
+- `accountable/e2e/navigation.spec.ts` for the five nav items and the active state.
+- `accountable/e2e/organizations.spec.ts` for organization create, edit, delete and the empty state.
+- `accountable/e2e/contacts.spec.ts` for the status filter and contact CRUD.
+- `accountable/e2e/deals.spec.ts` for deal CRUD and currency formatting.
+- `accountable/e2e/dashboard.spec.ts` for dashboard numbers.
+
+Those specs run with `cd accountable && go test ./... && npx playwright test` in the hardening-e2e phase, after core-ui has delivered. Core-ui acceptance is complete when its gate commands pass. Hardening-e2e acceptance is complete when the cross-phase browser rows pass.
