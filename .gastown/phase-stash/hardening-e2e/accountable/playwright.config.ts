@@ -9,21 +9,19 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: [['html', { open: 'never' }], ['list']],
   use: {
-    baseURL: process.env.BASE_URL || 'http://localhost:8080',
+    baseURL: 'http://localhost:8080',
     trace: 'on-first-retry',
   },
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        launchOptions: {
-          args: [
-            '--disable-features=HttpsUpgrades,HttpsFirstModeV2,AutomaticHttpsDefault,AutomaticHttpsDefaultEnabled,HttpsOnlyMode',
-            '--ignore-certificate-errors',
-          ],
-        },
-      },
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
+  webServer: {
+    command: 'go run ./cmd/server',
+    url: 'http://localhost:8080',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120000,
+  },
 });
