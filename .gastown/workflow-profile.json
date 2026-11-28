@@ -147,7 +147,10 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "auth-and-attribution",
+    "active_phase_id": "search-and-dashboard-api",
+    "completed_phase_ids": [
+      "auth-and-attribution"
+    ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
     "min_plan_bytes": 800,
