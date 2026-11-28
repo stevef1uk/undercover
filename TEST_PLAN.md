@@ -95,7 +95,7 @@ Assertions:
 Requirement: Q1–Q4 and the Week 1 browser flows — sign-in, global search, navigation, CRUD for organizations, contacts, deals and activities, pipeline stage moves, and dashboard numbers. Interactive assertions use real click/type/submit actions followed by DOM or API state checks. Zero uncaught console or page errors in Chromium. Top-bar search debounces within 300 ms.
 Level: ui
 Test file: accountable/e2e/auth.spec.ts
-Bead ID: pending
+Bead ID: crm-bjw
 Phase: week1-e2e
 Scenarios:
 - Signing in with a seeded teammate shows the app shell and the initials menu.
@@ -109,7 +109,7 @@ Assertions:
 
 Level: ui
 Test file: accountable/e2e/search.spec.ts
-Bead ID: pending
+Bead ID: crm-edf
 Phase: week1-e2e
 Scenarios:
 - Typing in the top-bar search returns matching organizations, contacts and deals after the debounce.
@@ -122,7 +122,7 @@ Assertions:
 
 Level: ui
 Test file: accountable/e2e/navigation.spec.ts
-Bead ID: pending
+Bead ID: crm-684
 Phase: week1-e2e
 Scenarios:
 - All five nav items (Dashboard, Organizations, Contacts, Deals, Pipeline) are visible, each switches the visible section, and the active item is marked.
