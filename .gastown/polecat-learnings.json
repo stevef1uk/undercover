@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: Two active-phase validation defects in the store implementation owned by bead crm-jii",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T10:41:59Z"
-    },
-    {
-      "stack": "go",
       "rule": "Test review lesson: Root cause: The core-ui phase verification failed because node --check accountable/web/app.js resulted in MODULE_NOT_...",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 3,
       "updated_at": "2026-11-28T17:22:49Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: Root cause: Implementation defect in frontend code (`accountable/web/app.js`) failing to meet UI specifications K6 and P6 for...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T17:24:39Z"
     }
   ]
 }

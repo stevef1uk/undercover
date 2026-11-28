@@ -265,6 +265,7 @@
               e.dataTransfer.effectAllowed = 'move';
             }
           });
+          card.addEventListener('click', function () { openDealEditor(d); });
           col.appendChild(card);
         });
 
@@ -318,6 +319,15 @@
     if (el) el.addEventListener(event, handler);
   }
 
+  function openDealEditor(d) {
+    var dialog = $('deal-dialog');
+    if (!dialog) return;
+    var nameInput = $('deal-name');
+    if (nameInput) nameInput.value = d.name || d.title || '';
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }
+
   function init() {
     bind('login-form', 'submit', submitLogin);
     bind('signout-button', 'click', signOut);
@@ -325,6 +335,12 @@
     bind('nav-dashboard', 'click', function () { setView('dashboard'); });
     bind('nav-pipeline', 'click', function () { setView('pipeline'); });
     bind('global-search', 'input', onSearchInput);
+    bind('global-search', 'keydown', function (e) {
+      if (e.key === 'Escape') {
+        e.target.value = '';
+        show($('search-results'), false);
+      }
+    });
     bind('user-menu-button', 'click', function () {
       var menu = $('user-menu');
       var open = menu && menu.classList.contains('hidden');
