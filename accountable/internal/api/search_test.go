@@ -11,12 +11,40 @@ import (
 	"testing"
 
 	"accountable/internal/api"
+	"accountable/internal/auth"
 	"accountable/internal/store"
 
 	_ "modernc.org/sqlite"
 )
 
 var searchDBSeq atomic.Int64
+
+// searchTestToken is the session cookie value attached to search requests.
+var searchTestToken string
+
+// seedSearchSession inserts a user and session for search tests and returns the token.
+func seedSearchSession(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	hash, err := auth.HashPassword("password123")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	res, err := db.Exec(
+		`INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)`,
+		"Search User", "search@accountable.local", hash, "2025-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	uid, err := res.LastInsertId()
+	if err != nil {
+		t.Fatalf("user id: %v", err)
+	}
+	token, err := auth.CreateSession(context.Background(), db, uid)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	return token
+}
 
 // openSearchTestDB creates a private in-memory SQLite database with the schema
 // applied and points store.DB at it for the duration of the test.
@@ -34,6 +62,7 @@ func openSearchTestDB(t *testing.T) {
 	}
 	prev := store.DB
 	store.DB = db
+	searchTestToken = seedSearchSession(t, db)
 	t.Cleanup(func() {
 		store.DB = prev
 		_ = db.Close()
@@ -51,6 +80,7 @@ func runSearch(t *testing.T, url string) searchBody {
 	mux := http.NewServeMux()
 	api.RegisterRoutes(mux)
 	req := httptest.NewRequest(http.MethodGet, url, nil)
+	req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: searchTestToken})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -66,6 +96,7 @@ func runSearch(t *testing.T, url string) searchBody {
 // TestSearchEmptyQueryReturnsNonNullArrays checks that an empty or missing q
 // returns status 200 and all three category arrays as [] rather than null.
 func TestSearchEmptyQueryReturnsNonNullArrays(t *testing.T) {
+	openSearchTestDB(t)
 	tests := []struct {
 		name string
 		url  string
@@ -78,6 +109,7 @@ func TestSearchEmptyQueryReturnsNonNullArrays(t *testing.T) {
 			mux := http.NewServeMux()
 			api.RegisterRoutes(mux)
 			req := httptest.NewRequest(http.MethodGet, tt.url, nil)
+			req.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: searchTestToken})
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, req)
 

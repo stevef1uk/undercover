@@ -29,7 +29,7 @@ func RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", serveIndex)
 	mux.HandleFunc("GET /static/{file}", serveStatic)
 
-	mux.HandleFunc("GET /api/search", searchHandler)
+	mux.HandleFunc("GET /api/search", requireAuth(searchHandler))
 
 	mux.HandleFunc("GET /api/organizations", requireAuth(listOrganizations))
 	mux.HandleFunc("POST /api/organizations", requireAuth(createOrganization))

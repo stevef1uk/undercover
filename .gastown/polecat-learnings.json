@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Test review lesson: Root cause: Implementation defect in core-ui code, specifically a SyntaxError in accountable/web/app.js at line 172",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T11:37:42Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1 \\u0026 2: renderDashboard is referenced in 5 call sites (loadAll, submitContact, deleteContact, submitDeal...",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +50,13 @@
       "source": "qa_rework",
       "hits": 7,
       "updated_at": "2026-11-28T21:04:28Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: GET /api/search route is missing session authentication, violating U4\",\"findings\":[{\"summary\":\"GET /api/s...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-28T21:17:03Z"
     }
   ]
 }
