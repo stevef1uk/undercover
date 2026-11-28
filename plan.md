@@ -1,82 +1,87 @@
 # Implementation plan
 
-Phase: foundation. Required files: accountable/go.mod, accountable/internal/store/schema.go, accountable/internal/store/store.go, accountable/internal/api/handlers.go, accountable/cmd/server/main.go.
+Active phase: foundation. This plan covers only the five required files for this phase. Deals and Activities CRUD, the full-api phase, and the web UI belong to later phases and have no beads here.
 
-Bead IDs come from bd list --limit=0 in this session: crm-yjz (accountable/go.mod), crm-22e (accountable/internal/store/schema.go), crm-jii (accountable/internal/store/store.go), crm-d4j (accountable/internal/api/handlers.go), crm-8x8 (accountable/cmd/server/main.go). No new beads are created. Each polecat must overwrite any existing file that contradicts the shapes below.
-
-## Review fixes (go.mod drift and missing main.go)
-
-- The go.mod on disk declares `go 1.26.1` and `modernc.org/sqlite`. That contradicts SPEC.md. The crm-yjz polecat must replace the whole file with `module accountable`, `go 1.22`, and `require github.com/mattn/go-sqlite3 v1.14.22`, with no modernc.org entries.
-- accountable/cmd/server/main.go does not exist on disk. crm-8x8 creates it per the wiring order in architecture.md.
+Phase verification: `cd accountable && go mod tidy && go test ./...`
 
 ## Bead map
 
 ### crm-yjz: accountable/go.mod
-- Scope: module `accountable`, `go 1.22`, `require github.com/mattn/go-sqlite3 v1.14.22`. No modernc.org/sqlite entries and no go 1.26 directive.
-- Architecture: Module section of SPEC.md.
-- Interfaces: module path `accountable`; go directive `1.22`.
+- Scope: module `accountable`, go 1.22, require github.com/mattn/go-sqlite3 v1.14.22.
+- Architecture: Module section of SPEC.md; planned file layout in architecture.md.
+- Interfaces: `module accountable`.
 - Depends on: <none>
 - Consumed by: accountable/internal/store/schema.go, accountable/internal/store/store.go, accountable/internal/api/handlers.go, accountable/cmd/server/main.go
-- Acceptance: first line is `module accountable`; go directive is 1.22; sqlite driver resolves after `go mod tidy`.
-- Verify: cd accountable && go mod tidy && go test ./...
+- Acceptance: `go mod tidy` succeeds; sqlite3 driver is a direct requirement; module path is exactly `accountable`.
+- Verify: `cd accountable && go mod tidy && go test ./...`
 
 ### crm-22e: accountable/internal/store/schema.go
-- Scope: structs Organization, Contact, Deal, Activity with exact SPEC field names and JSON tags, plus `func InitSchema(db *sql.DB) error`. All CREATE TABLE DDL lives here only.
-- Architecture: Data model section of SPEC.md.
-- Interfaces: the four structs as declared in SPEC.md; `func InitSchema(db *sql.DB) error`.
+- Scope: structs Organization, Contact, Deal, Activity with the SPEC JSON tags; `func InitSchema(db *sql.DB) error`. All CREATE TABLE DDL lives here.
+- Architecture: Data model section of SPEC.md; schema row of the ownership table in architecture.md.
+- Interfaces: types Organization, Contact, Deal, Activity; `func InitSchema(db *sql.DB) error`.
 - Depends on: accountable/go.mod
-- Consumed by: accountable/internal/store/store.go, accountable/internal/api/handlers.go, accountable/cmd/server/main.go
-- Acceptance: Deal has Stage, ValueCents, Probability, Position; Activity has Type, Description, HappenedAt, FollowUp, Done; InitSchema creates all four tables with IF NOT EXISTS.
-- Verify: cd accountable && go mod tidy && go test ./...
+- Consumed by: accountable/internal/store/store.go, accountable/cmd/server/main.go
+- Acceptance: InitSchema is idempotent (CREATE TABLE IF NOT EXISTS); on a fresh temp SQLite file it creates the organizations and contacts tables without error; field names and JSON tags match SPEC; no query functions here.
+- Verify: `cd accountable && go test ./...`
 
 ### crm-jii: accountable/internal/store/store.go
-- Scope: `var DB *sql.DB` plus the Organization and Contact functions only, with validation. No CREATE TABLE and no struct declarations.
-- Architecture: Store API section of SPEC.md; signatures in architecture.md.
-- Interfaces: ListOrganizations, CreateOrganization, UpdateOrganization, DeleteOrganization, ListContacts(ctx, status), CreateContact, UpdateContact, DeleteContact, with the exact SPEC signatures.
+- Scope: `var DB *sql.DB`; package-level Organization and Contact list, create, update, delete functions. Validation lives here.
+- Architecture: Store API section of SPEC.md; store.go row of the ownership table in architecture.md.
+- Interfaces: `ListOrganizations`, `CreateOrganization`, `UpdateOrganization`, `DeleteOrganization`, `ListContacts(ctx, status string)`, `CreateContact`, `UpdateContact`, `DeleteContact`, all with the SPEC signatures.
 - Depends on: accountable/internal/store/schema.go
 - Consumed by: accountable/internal/api/handlers.go, accountable/cmd/server/main.go
-- Acceptance: organization and contact names are non-empty and at most 200 runes; contact status is lead, qualified or customer; empty status lists all; missing rows return a not-found error.
-- Verify: cd accountable && go mod tidy && go test ./...
+- Acceptance: organization name required, max 200 runes; contact name required, max 200 runes; contact status must be lead, qualified or customer; ListContacts with status "" returns all; deleting a missing id returns a not-found error the handler maps to 404; no CREATE TABLE in this file.
+- Verify: `cd accountable && go test ./...`
 
 ### crm-d4j: accountable/internal/api/handlers.go
-- Scope: handlers and a `RegisterRoutes` helper for the foundation routes. Declares `var WebDir = "web"`. No SQL text and no DB variable.
-- Architecture: HTTP table in SPEC.md; HTTP and entrypoint integration in architecture.md.
-- Interfaces: foundation handlers plus `RegisterRoutes`.
+- Scope: handlers for Organizations and Contacts only; `RegisterRoutes()` on http.DefaultServeMux; GET `/` serves index.html; GET `/static/{file}` serves files under the web directory, returns 404 for missing files, and rejects paths containing `..`. Error bodies are `{"error":"..."}`.
+- Architecture: HTTP API section of SPEC.md; HTTP layer row and HTTP + entrypoint integration section of architecture.md.
+- Interfaces: `func RegisterRoutes()`; `var WebDir string` (default "web", relative to the working directory the server runs from, which is accountable/).
 - Depends on: accountable/internal/store/store.go
 - Consumed by: accountable/cmd/server/main.go
-- Acceptance: POST returns 201; PUT returns 200, 400 or 404; DELETE returns 204 or 404; errors return `{"error":"..."}`; paths containing `..` are rejected; missing static files return 404.
-- Test file (same bead): accountable/internal/api/handlers_test.go uses httptest with WebDir set to a t.TempDir() fixture. It never calls os.Chdir.
-- Verify: cd accountable && go mod tidy && go test ./...
+- Acceptance: POST organization returns 201 with JSON; empty name returns 400; PUT organization returns 200 or 404; DELETE returns 204 or 404; GET `/api/contacts?status=` filters by status; POST/PUT contact return 201/200 or 400/404; DELETE contact returns 204 or 404; `/static/` paths containing `..` are rejected; unknown static file returns 404.
+- Testing note: tests must not call os.Chdir. A test sets `WebDir` to `filepath.Join("..", "..", "web")` instead, so web/ is found without changing the working directory.
+- Verify: `cd accountable && go test ./...`
 
 ### crm-8x8: accountable/cmd/server/main.go
-- Scope: `func main()` only. Open accountable.db, call InitSchema, set store.DB, call RegisterRoutes, then http.ListenAndServe(":8080", nil).
-- Architecture: wiring order in architecture.md.
+- Scope: `func main()` only. Open `accountable.db`, call `store.InitSchema(db)`, set `store.DB = db`, call `api.RegisterRoutes()`, log `listening on :8080`, then `http.ListenAndServe(":8080", nil)`.
+- Architecture: Entrypoint section of SPEC.md; entrypoint row of the ownership table in architecture.md.
 - Interfaces: `func main()`.
-- Depends on: accountable/internal/api/handlers.go, accountable/internal/store/schema.go, accountable/internal/store/store.go
+- Depends on: accountable/internal/store/schema.go, accountable/internal/store/store.go, accountable/internal/api/handlers.go
 - Consumed by: none
-- Acceptance: logs `listening on :8080`; GET / and GET /api/organizations return 200 when running.
-- Verify: cd accountable && go mod tidy && go build ./cmd/server
+- Acceptance: wiring order is open, InitSchema, set DB, register routes, listen; log line is exactly `listening on :8080`; no handler bodies and no SQL in main.
+- Verify: `cd accountable && go build ./cmd/server && go test ./...`
 
 ## Integration contract
 
-- Dependency order: go.mod, schema.go, store.go, handlers.go, main.go.
-- Exported symbols: schema.go exports the four structs and InitSchema; store.go exports DB and the Organization and Contact functions; handlers.go exports RegisterRoutes and WebDir; main.go exports main.
-- Wiring: open accountable.db, InitSchema, set store.DB, RegisterRoutes on http.DefaultServeMux, then http.ListenAndServe(":8080", nil).
+Dependency order: go.mod, schema.go, store.go, handlers.go, main.go.
 
-### SPEC HTTP routes (full paths, verbatim from SPEC.md)
+SPEC HTTP routes (full table; routes marked later-phase are not implemented in foundation and have no beads in this phase):
+- GET `/` returns 200 with index.html (foundation)
+- GET `/static/{file}` returns 200 or 404 (foundation)
+- GET `/api/organizations` returns 200 JSON array (foundation)
+- POST `/api/organizations` returns 201, or 400 (foundation)
+- PUT `/api/organizations/{id}` returns 200, or 400/404 (foundation)
+- DELETE `/api/organizations/{id}` returns 204, or 404 (foundation)
+- GET `/api/contacts?status=` returns 200 JSON array (foundation)
+- POST `/api/contacts` returns 201, or 400 (foundation)
+- PUT `/api/contacts/{id}` returns 200, or 400/404 (foundation)
+- DELETE `/api/contacts/{id}` returns 204, or 404 (foundation)
+- GET `/api/deals` returns 200 JSON array (later phase: full-api)
+- POST `/api/deals` returns 201, or 400 (later phase: full-api)
+- PUT `/api/deals/{id}` returns 200, or 400/404 (later phase: full-api)
+- DELETE `/api/deals/{id}` returns 204, or 404 (later phase: full-api)
+- GET `/api/activities?contact_id=&deal_id=` returns 200 JSON array (later phase: full-api)
+- POST `/api/activities` returns 201, or 400 (later phase: full-api)
+- PUT `/api/activities/{id}` returns 200, or 400/404 (later phase: full-api)
+- DELETE `/api/activities/{id}` returns 204, or 404 (later phase: full-api)
 
-Foundation (phase foundation, handled by crm-d4j and wired by crm-8x8):
-- GET `/` returns 200 with accountable/web/index.html
-- GET `/static/{file}` returns 200 or 404
-- GET `/api/organizations` returns 200
-- POST `/api/organizations` returns 201 or 400
-- PUT `/api/organizations/{id}` returns 200, 400 or 404
-- DELETE `/api/organizations/{id}` returns 204 or 404
-- GET `/api/contacts?status=` returns 200
-- POST `/api/contacts` returns 201 or 400
-- PUT `/api/contacts/{id}` returns 200, 400 or 404
-- DELETE `/api/contacts/{id}` returns 204 or 404
+Exported symbols per file:
+- schema.go: Organization, Contact, Deal, Activity, InitSchema
+- store.go: DB and the eight Organization and Contact functions
+- handlers.go: RegisterRoutes, WebDir
+- main.go: main
 
-Full-api (deferred to phase full-api, not implemented here):
-- GET `/api/deals`, POST `/api/deals`, PUT `/api/deals/{id}`, DELETE `/api/deals/{id}`
-- GET `/api/activities?contact_id=&deal_id=`, POST `/api/activities`, PUT `/api/activities/{id}`, DELETE `/api/activities/{id}`
+## Future considerations
+
+Deals and Activities CRUD, the pipeline, and the web UI belong to later phases.
