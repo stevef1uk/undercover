@@ -27,14 +27,18 @@ Scenarios:
 - "acme" matches "Acme Corp" case-insensitively (TestSearchCaseInsensitiveOrgMatch).
 - More than 10 matches in one category returns exactly 10 (TestSearchCapsOrganizationsAtTen).
 - No matches returns empty arrays, not null.
+- Missing or empty q returns 200 with non-null empty arrays for all three keys.
+- GET /api/search without a session returns 401 with a JSON error body (auth guard for all /api/* routes except health and login).
 Assertions:
 - Response has organizations, contacts and deals keys holding arrays of length at most 10.
+- Empty and no-match responses encode [] for each key, never null.
+- Unauthenticated search returns 401 and a non-empty error key.
 
 ### search-and-dashboard-api
 Requirement: Expected revenue (H1): round-half-up of value_cents * probability / 100 summed over deals not in Won or Lost.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (test owner; implementation needs a reopened crm-kqr/crm-hi7 or a new open bead for GET /api/dashboard)
+Bead ID: crm-x4u (test); implementation beads crm-kqr (store.go) and crm-hi7 (handlers.go)
 Phase: search-and-dashboard-api
 Scenarios:
 - Seeded open deals (1000 cents at 5%, 333 cents at 40%) return the half-up sum via GET /api/dashboard.
@@ -47,7 +51,7 @@ Assertions:
 Requirement: Won this month (H2): sum of value_cents for Won deals with close date in the current calendar month.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (same dependency as H1)
+Bead ID: crm-x4u (test); implementation beads crm-kqr and crm-hi7
 Phase: search-and-dashboard-api
 Scenarios:
 - A Won deal closed this month counts; a Won deal closed last month does not.
@@ -58,7 +62,7 @@ Assertions:
 Requirement: Stage breakdown and follow-ups (H3): six stage totals; overdue is done false and follow_up before today; upcoming is done false and follow_up today or later.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u (same dependency as H1)
+Bead ID: crm-x4u (test); implementation beads crm-kqr and crm-hi7
 Phase: search-and-dashboard-api
 Scenarios:
 - Done activities are excluded from overdue and upcoming.
