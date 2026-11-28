@@ -8,6 +8,11 @@
   };
   var STAGES = ['prospecting', 'qualification', 'proposal', 'negotiation', 'won', 'lost'];
   var CLOSED_STAGES = ['won', 'lost'];
+  // Maps form stage values to the Go API's SPEC deal pipeline names.
+  var STAGE_NAMES = {
+    prospecting: 'New', new: 'New', qualification: 'Qualified', qualified: 'Qualified',
+    proposal: 'Proposal', negotiation: 'Negotiation', won: 'Won', lost: 'Lost'
+  };
 
   var state = { organizations: [], contacts: [], deals: [] };
 
@@ -76,13 +81,13 @@
   }
 
   function isLate(deal) {
-    if (!deal.expected_close || CLOSED_STAGES.indexOf(deal.stage) !== -1) return false;
+    if (!deal.close_date || CLOSED_STAGES.indexOf(String(deal.stage).toLowerCase()) !== -1) return false;
     var today = new Date().toISOString().slice(0, 10);
-    return String(deal.expected_close).slice(0, 10) < today;
+    return String(deal.close_date).slice(0, 10) < today;
   }
 
   function isOpen(deal) {
-    return CLOSED_STAGES.indexOf(deal.stage) === -1;
+    return CLOSED_STAGES.indexOf(String(deal.stage).toLowerCase()) === -1;
   }
 
   function formatMoney(n) {
@@ -183,7 +188,7 @@
       name: form.elements['name'] ? form.elements['name'].value.trim() : '',
       email: form.elements['email'] ? form.elements['email'].value.trim() : '',
       phone: form.elements['phone'] ? form.elements['phone'].value.trim() : '',
-      organization_id: form.elements['organization_id'] ? form.elements['organization_id'].value : ''
+      organization_id: form.elements['organization_id'] ? (Number(form.elements['organization_id'].value) || 0) : 0
     };
     if (!payload.name) {
       setError('contact-error', 'Name is required');
@@ -223,10 +228,10 @@
       tbody.innerHTML = state.deals.map(function (d) {
         var late = isLate(d);
         return '<tr' + (late ? ' class="late"' : '') + '>' +
-          '<td>' + esc(d.title) + '</td>' +
+          '<td>' + esc(d.name) + '</td>' +
           '<td>' + esc(orgName(d.organization_id)) + '</td>' +
           '<td>' + esc(d.stage) + '</td>' +
-          '<td>' + esc(d.value) + '</td>' +
+          '<td>' + esc(formatMoney((d.value_cents || 0) / 100)) + '</td>' +
           '<td><button type="button" data-action="delete-deal" data-id="' + esc(d.id) + '">Delete</button></td>' +
           '</tr>';
       }).join('');
@@ -237,13 +242,15 @@
   function submitDeal(event) {
     event.preventDefault();
     var form = event.target;
+    var stageRaw = form.elements['stage'] ? String(form.elements['stage'].value).toLowerCase() : 'prospecting';
+    var valueDollars = form.elements['value'] ? Number(form.elements['value'].value) || 0 : 0;
     var payload = {
-      title: form.elements['title'] ? form.elements['title'].value.trim() : '',
-      organization_id: form.elements['organization_id'] ? form.elements['organization_id'].value : '',
-      stage: form.elements['stage'] ? form.elements['stage'].value : 'prospecting',
-      value: form.elements['value'] ? Number(form.elements['value'].value) || 0 : 0
+      name: form.elements['title'] ? form.elements['title'].value.trim() : '',
+      organization_id: null,
+      stage: STAGE_NAMES[stageRaw] || 'New',
+      value_cents: Math.round(valueDollars * 100)
     };
-    if (!payload.title) {
+    if (!payload.name) {
       setError('deal-error', 'Title is required');
       return;
     }
