@@ -40,7 +40,7 @@ Assertions:
 Requirement: Complete CRUD for Deals and Activities; UpdateDeal on stage change sets probability to the stage default (New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0) and ignores the supplied value; unchanged stage stores the supplied probability.
 Level: unit
 Test file: accountable/internal/store/store_test.go
-Bead ID: pending (future-phase bead, full-api)
+Bead ID: crm-jii
 Phase: full-api
 Scenarios:
 - CreateDeal defaults stage to New with probability 10
@@ -54,7 +54,7 @@ Assertions:
 
 Level: integration
 Test file: accountable/internal/api/handlers_test.go
-Bead ID: pending (future-phase bead, full-api)
+Bead ID: crm-avf
 Phase: full-api
 Scenarios:
 - Deals and Activities routes: list, create, update, delete via httptest
