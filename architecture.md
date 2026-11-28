@@ -95,8 +95,8 @@ Routes on `http.DefaultServeMux` (verbatim from SPEC):
 - GET `/static/{file}` returns 200 for a file under `accountable/web/`, or 404
 - Organization, contact, deal and activity CRUD families (list, create, update, delete per resource) are defined in docs/specs/backend.md HTTP API Summary, linked from SPEC.md. List returns 200 JSON array; create returns 201 or 400; update of an item returns 200 or 400/404; delete of an item returns 204 or 404. The contact list accepts a `status` filter; the activity list accepts `contact_id` and `deal_id` filters.
 - GET `/api/health` returns 200 `{"status":"ok"}` (public)
-- POST `/api/auth/login` returns 200 `{"id","email","name","initials"}` and sets cookie `accountable_session`, or 401 `{"error":"invalid email or password"}`
-- POST `/api/auth/logout` returns 204 and clears the session cookie
+- Sign-in (POST, path listed in docs/specs/backend.md HTTP API Summary) returns 200 `{"id","email","name","initials"}` and sets cookie `accountable_session`, or 401 `{"error":"invalid email or password"}`
+- Sign-out (POST, path listed in docs/specs/backend.md HTTP API Summary) returns 204 and clears the session cookie
 - GET `/api/auth/me` returns 200 current teammate, or 401
 - GET `/api/search?q=` returns 200 `{"organizations":[],"contacts":[],"deals":[]}` (non-null arrays, max 10 each)
 - GET `/api/dashboard` returns 200 KPI object (expected revenue, won this month, stage breakdown, overdue and upcoming follow-ups)
@@ -176,18 +176,20 @@ delivery_phases:
 ```
 
 ## Requirements
+Requirement IDs come from SPEC.md and docs/specs/*.md (N1-N7, U1-U8, K1-K6, T1-T6, P1-P6, H1-H6, Q1-Q4). The rig has no REQUIREMENTS.md, so these area files are the sole source of IDs.
 
 Each heading below is a delivery phase ID from the canonical `delivery_phases` block above.
 
 ### auth-and-attribution
 
-Extend the schema in `accountable/internal/store/schema.go` with `users`, `sessions` and idempotent `created_by`/`updated_by` columns. Implement salted password hashing, opaque session cookies and `UserFromContext` in `accountable/internal/auth/auth.go`. Implement `/api/auth/*`, the auth guard and `/api/health` in `accountable/internal/api/handlers.go`. Seed four demo teammates in `accountable/cmd/server/main.go` when `users` is empty. Set stage probabilities to 5/20/40/70/100/0 in `accountable/internal/store/store.go`. Covers U1–U8. Verified by `cd accountable && go mod tidy && go test ./...`.
+Extend the schema in `accountable/internal/store/schema.go` with `users`, `sessions` and idempotent `created_by`/`updated_by` columns. Implement salted password hashing, opaque session cookies and `UserFromContext` in `accountable/internal/auth/auth.go`. Implement the auth route family (sign-in, sign-out, current teammate; paths in docs/specs/backend.md HTTP API Summary), the auth guard and `/api/health` in `accountable/internal/api/handlers.go`. Seed four demo teammates in `accountable/cmd/server/main.go` when `users` is empty. Set stage probabilities to 5/20/40/70/100/0 in `accountable/internal/store/store.go`. Covers U1–U8. Verified by `cd accountable && go mod tidy && go test ./...`.
 
 ### search-and-dashboard-api
 
 Implement `GET /api/search?q=` in `accountable/internal/api/search.go`: case-insensitive substring match across organizations, contacts and deals, capped at 10 per category with non-null arrays. Enrich `GET /api/dashboard` in `accountable/internal/store/store.go` and `accountable/internal/api/handlers.go` with expected revenue, won this month, stage totals and overdue/upcoming follow-ups. Handler tests live in `accountable/internal/api/search_test.go`. Covers K1–K3 and H1–H3. Verified by `cd accountable && go test ./...`.
 
 ### week1-ui
+Test-carrying status: setup-only, NOT test-carrying. week1-ui is excluded from the test-carrying phase list in TEST_PLAN, owns no test files and assigns no test IDs. Its browser behaviour is verified by week1-e2e.
 
 Setup-only phase, NOT test-carrying: week1-ui owns zero test files (test ownership: none). Its delivery_phases entry declares no spec, unit-test or harness file, so TEST_PLAN must give week1-ui no test-carrying section and no test IDs. The ui-level browser tests for its pages (sign-in, theme toggle, initials menu, navigation, global search) are owned by week1-e2e, which is the designated UI test owner for this phase. week1-ui is not test-carrying: its required_files (`accountable/web/index.html`, `accountable/web/app.js`, `accountable/web/style.css`, `accountable/package.json`, `accountable/playwright.config.ts`) contain no test, spec or unit-test file, and it owns no Playwright spec and no `accountable/web/app.test.js`. Update `accountable/web/index.html`, `accountable/web/app.js` and `accountable/web/style.css` with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search, attribution display, and enriched dashboard and pipeline. This phase also creates `accountable/package.json` (Playwright dependency manifest) and `accountable/playwright.config.ts` (`baseURL` `http://localhost:8080`, and a `webServer` entry running `cd accountable && go run ./cmd/server`). Verified by `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`. The `go test` step only re-runs the existing Go packages as a regression gate; it creates no test file. The test plan assigns zero unit or spec files to week1-ui. All browser behaviour for this phase (sign-in, theme toggle, initials menu, navigation, global search) is exercised by week1-e2e specs, and `accountable/e2e/harness.spec.ts` (owned by week1-e2e) asserts the served page returns 200 for `GET /`.
 
@@ -222,6 +224,7 @@ The Playwright suite lives in `accountable/e2e/` and is configured by `accountab
 
 Selectors use `getByRole`, `getByText` and `getByLabel`. Interactive assertions require a real click, submit or type action followed by a DOM or API state check. At least one test fails if a major section is absent from the DOM.
 
+Sign-in contract: accountable/e2e/auth.spec.ts signs in through the real UI sign-in form (fill email and password, submit, then assert the initials menu). Other regression specs may use the sign-in helper request (path in docs/specs/backend.md) to obtain the session cookie. This reconciles the backend.md wording that allows either path.
 Integration coverage: `accountable/internal/api/handlers_test.go` exercises `accountable/internal/api/handlers.go` through Go `net/http/httptest` tests against an in-memory or temporary SQLite database initialised with `InitSchema`. The full verification command is `cd accountable && go test ./... && npx playwright test`.
 
 ## Integration and testing
