@@ -18,20 +18,24 @@ Assertions:
 - Status codes match the SPEC HTTP table; error bodies carry a non-empty error key.
 
 ### search-and-dashboard-api
-Requirement: Case-insensitive search capped at 10 per category with non-null arrays (K1-K3).
+Requirement: Case-insensitive substring search (K1) capped at 10 per category with non-null arrays (K2, K3). Organizations match name, industry and website; contacts match name, email and job_title; deals match name and stage.
 Level: integration
 Test file: accountable/internal/api/search_test.go
-Bead ID: crm-x4u
+Bead ID: crm-x4u (test); implementation beads crm-w9y (search.go, closed) and crm-kqr (store.go)
 Phase: search-and-dashboard-api
 Scenarios:
-- "acme" matches "Acme Corp" case-insensitively (TestSearchCaseInsensitiveOrgMatch).
-- More than 10 matches in one category returns exactly 10 (TestSearchCapsOrganizationsAtTen).
+- "acme" matches organization name "Acme Corp" case-insensitively.
+- Query matches organization industry and website substrings.
+- Query matches contact name, email and job_title substrings.
+- Query matches deal name and stage substrings (e.g. "negot" matches stage Negotiation).
+- More than 10 matches in one category returns exactly 10.
 - No matches returns empty arrays, not null.
 - Missing or empty q returns 200 with non-null empty arrays for all three keys.
-- GET /api/search without a session returns 401 with a JSON error body (auth guard for all /api/* routes except health and login).
+- GET /api/search without a session returns 401 with a JSON error body.
 Assertions:
-- Response has organizations, contacts and deals keys holding arrays of length at most 10.
-- Empty and no-match responses encode [] for each key, never null.
+- Each category holds a JSON array of length at most 10; never null.
+- Each listed field, when queried, returns the seeded record in its category.
+- Empty and no-match responses encode [] for each key.
 - Unauthenticated search returns 401 and a non-empty error key.
 
 ### search-and-dashboard-api
