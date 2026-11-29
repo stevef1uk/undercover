@@ -145,7 +145,8 @@
     "completed_phase_ids": [
       "auth-and-attribution",
       "search-and-dashboard-api",
-      "week1-ui"
+      "week1-ui",
+      "week1-e2e"
     ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
