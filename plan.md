@@ -8,16 +8,16 @@ Policy note: the Verify lines keep npx playwright test as the phase gate. The po
 
 ## Queue order
 
-1. crm-bjw (auth.spec.ts, closed): dependency of crm-yi8, crm-vnm, crm-edf, crm-u4r, crm-ce2
+1. crm-bjw (auth.spec.ts, open): dependency of crm-yi8, crm-vnm, crm-edf, crm-u4r, crm-ce2
 2. crm-yi8 (deals.spec.ts, in progress)
 3. crm-vnm (dashboard.spec.ts, open): dependency of crm-48q
 4. crm-edf (search.spec.ts, open)
 5. crm-u4r (pipeline.spec.ts, open)
 6. crm-3ce (organizations.spec.ts, open)
 7. crm-684 (navigation.spec.ts, open)
-8. crm-mks (harness.spec.ts, closed)
-9. crm-ce2 (contacts.spec.ts, closed)
-10. crm-48q (activities.spec.ts, closed): depends on crm-vnm
+8. crm-mks (harness.spec.ts, open)
+9. crm-ce2 (contacts.spec.ts, open)
+10. crm-48q (activities.spec.ts, open): depends on crm-vnm
 
 ## Bead map
 
