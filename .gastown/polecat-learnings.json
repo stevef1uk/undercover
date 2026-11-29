@@ -54,8 +54,8 @@
       "stack": "go",
       "rule": "QA lesson: LLM returned 3 consecutive empty responses",
       "source": "qa_rework",
-      "hits": 6,
-      "updated_at": "2026-11-29T07:08:09Z"
+      "hits": 7,
+      "updated_at": "2026-11-29T07:11:06Z"
     }
   ]
 }
