@@ -297,10 +297,10 @@
     }).catch(function () {});
   }
 
-  // Debounce keystrokes to at most one request per 250ms burst.
+  // Debounce keystrokes to at most one request per 300ms burst.
   function scheduleSearch() {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(runSearch, 250);
+    searchTimer = setTimeout(runSearch, 300);
   }
 
   function highlightRow(view, id) {
