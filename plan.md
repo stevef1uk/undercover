@@ -1,111 +1,67 @@
-# Implementation plan
+# Implementation plan (phase week1-e2e)
 
-Active phase: week1-e2e. Required files: the ten Playwright specs under accountable/e2e/.
+## Scope
 
-## Review feedback addressed
+This phase covers only the 10 required_files under accountable/e2e/. Each spec drives the app at http://localhost:8080 through the real UI. Production code under accountable/internal/, accountable/web/, and accountable/cmd/ belongs to the polecat implementation step and is referenced here only where a spec depends on it.
 
-The failed review reported that crm-mks is still in_progress. Its Verify line required `npx playwright test e2e/harness.spec.ts`, and rig policy rejects npx. The file accountable/e2e/harness.spec.ts already exists on disk with the validated content. This revision changes every bead's Verify line to a Go-only check so no polecat step needs npx. The Playwright run itself is an operator decision (see Open decision below). It is not a planner command.
+Phase verify: `cd accountable && go test ./... && npx playwright test`.
+
+## Required app behavior
+
+- showView sets the active class on the section wrapper and on the nav item for the chosen view.
+- The dashboard upcoming list loads activities so follow-ups are visible.
+- The search results list is hidden and has zero rows when the query is empty.
+- Specs that need records sign in first, then create records through the UI forms, never through raw requests before sign-in.
+- Endpoints referenced by specs are limited to SPEC canonical paths: /api/auth/me, /api/dashboard, /api/health, /api/search.
 
 ## Bead map
 
-Bead IDs below come from `bd list --limit=0 ` in this session. No beads are created or deleted in this revision.
-
 ### crm-mks: accountable/e2e/harness.spec.ts
-- Scope: assert baseURL `http://localhost:8080` and webServer command `go run ./cmd/server` with url `http://localhost:8080` from accountable/playwright.config.ts.
-- Architecture: week1-e2e harness row.
-- Interfaces: none (test file only).
-- Depends on: accountable/playwright.config.ts.
-- Consumed by: none.
-- Acceptance: the harness config assertions match the values above; file content is unchanged from the validated version on disk.
-- Verify: `cd accountable && go test ./...`
-- Status: in_progress. Close after the Go gate passes and the operator decision below is recorded.
+- Scope: assert the Playwright config baseURL is http://localhost:8080 and the webServer command starts accountable/cmd/server with the Go toolchain.
+- Architecture: testing.md harness section; accountable/playwright.config.ts webServer block.
+- Acceptance: baseURL, webServer command, and webServer url assertions pass under `npx playwright test e2e/harness.spec.ts`.
 
 ### crm-bjw: accountable/e2e/auth.spec.ts
-- Scope: sign in with `alex@accountable.local` / `password123`; wrong password shows an error and stays on login; sign-out returns to the login view.
-- Architecture: week1-e2e per-spec ownership; sign-in route in docs/specs/backend.md.
-- Depends on: accountable/playwright.config.ts.
-- Consumed by: none.
-- Acceptance: the three test cases match the validated file on disk.
-- Verify: `cd accountable && go test ./...`
+- Scope: sign in and sign out using the seeded teammate alex@accountable.local.
+- Architecture: SPEC auth flow; seeded teammates in accountable/cmd/server.
+- Acceptance: valid login shows #app-shell and hides #login-view; a wrong password shows non-empty #login-error and stays on login; sign-out returns to #login-view.
 
 ### crm-edf: accountable/e2e/search.spec.ts
-- Scope: top-bar search finds created records and navigates on click; an empty query keeps the results list hidden.
-- Architecture: week1-e2e per-spec ownership; `GET /api/search?q=` from search-and-dashboard-api.
-- Depends on: accountable/playwright.config.ts.
-- Consumed by: none.
-- Acceptance: the empty-query case keeps the results list hidden.
-- Verify: `cd accountable && go test ./...`
+- Scope: global search typed into #global-search with results in #search-results.
+- Architecture: SPEC global search; /api/search.
+- Acceptance: a matching query yields at least one #search-results li; an empty query yields zero li rows and #search-results is hidden; clearing the input hides results.
 
 ### crm-684: accountable/e2e/navigation.spec.ts
-- Scope: each nav item switches the visible section and moves the active class.
-- Architecture: week1-e2e per-spec ownership.
-- Depends on: nav ids and section containers defined in accountable/web/index.html and accountable/web/app.js.
-- Consumed by: none.
-- Acceptance: all five sections switch and the active class follows each click.
-- Verify: `cd accountable && go test ./...`
+- Scope: nav items switch the visible section for dashboard, organizations, contacts, deals, and pipeline.
+- Architecture: frontend.md navigation; showView in accountable/web/app.js.
+- Acceptance: each click sets active on the matching section and nav item and clears it on the prior section; returning to dashboard hides pipeline.
 
 ### crm-3ce: accountable/e2e/organizations.spec.ts
-- Scope: create, list, edit and delete an organization; empty state after the last delete.
-- Architecture: week1-e2e per-spec ownership; CRUD family in docs/specs/backend.md.
-- Depends on: sign-in before seeding.
-- Consumed by: none.
-- Acceptance: the create call returns 201 and the list reflects each change.
-- Verify: `cd accountable && go test ./...`
+- Scope: create, edit, and delete organizations through the UI.
+- Architecture: SPEC organizations section; organizations table and form in accountable/web/index.html.
+- Acceptance: signIn runs before any seeding; the form adds a row; edit updates the row; delete removes it and the empty state appears when none remain.
 
 ### crm-ce2: accountable/e2e/contacts.spec.ts
-- Scope: create a contact through the form and see it in the table; cancel saves nothing.
-- Architecture: week1-e2e per-spec ownership.
-- Depends on: sign-in helper.
-- Consumed by: none.
-- Acceptance: the saved contact appears in the table; the cancelled contact does not.
-- Verify: `cd accountable && go test ./...`
+- Scope: create and cancel a contact through #contact-form.
+- Architecture: SPEC contacts section.
+- Acceptance: save adds the name to #contact-table-body; cancel hides #contact-form and does not add the typed name.
 
 ### crm-yi8: accountable/e2e/deals.spec.ts
-- Scope: create, edit and delete a deal; value rendered as USD; late open deals carry the highlight class.
-- Architecture: week1-e2e per-spec ownership.
-- Depends on: sign-in helper.
-- Consumed by: none.
-- Acceptance: deal values render as USD currency.
-- Verify: `cd accountable && go test ./...`
+- Scope: deal create through the form, currency formatting, late-deal styling, edit, and delete.
+- Architecture: SPEC deals section; money formatting in accountable/web/app.js.
+- Acceptance: signIn runs before any record is created; the value renders as currency; a late open deal has the distinct row style; an edited stage is reflected in the table; delete removes the row.
 
 ### crm-u4r: accountable/e2e/pipeline.spec.ts
-- Scope: six stage columns visible; a deal card moves to its new stage after a UI change; the deal list route reflects the stage.
-- Architecture: week1-e2e per-spec ownership; deal list route in docs/specs/backend.md.
-- Depends on: sign-in helper.
-- Consumed by: none.
-- Acceptance: the card moves after the stage change.
-- Verify: `cd accountable && go test ./...`
+- Scope: six stage columns on #pipeline-board and stage changes made on the board.
+- Architecture: SPEC pipeline section.
+- Acceptance: signIn runs before any record is created; #nav-pipeline shows six columns; a card moved to a new stage is shown in that column after reload; a deal created with a stage appears in that stage column.
 
 ### crm-48q: accountable/e2e/activities.spec.ts
-- Scope: log an activity against a contact or deal; see it in the timeline; mark it done.
-- Architecture: week1-e2e per-spec ownership; activity CRUD family in docs/specs/backend.md.
-- Depends on: sign-in helper; contact and deal seeding.
-- Consumed by: crm-vnm (dashboard follow-up assertion).
-- Acceptance: the activity appears in the timeline and is marked done after the action.
-- Verify: `cd accountable && go test ./...`
+- Scope: a follow-up activity appears in the dashboard upcoming list and can be marked done.
+- Architecture: SPEC activities section; dashboard upcoming list.
+- Acceptance: after signIn, a follow-up created through the UI appears in the dashboard upcoming list; marking it done removes it from that list.
 
 ### crm-vnm: accountable/e2e/dashboard.spec.ts
-- Scope: KPIs render with content; currency KPIs match the USD pattern; the stage chart and totals containers are attached.
-- Architecture: week1-e2e per-spec ownership; `GET /api/dashboard` from search-and-dashboard-api.
-- Depends on: crm-48q (activity seeding); sign-in helper.
-- Consumed by: none.
-- Acceptance: KPI elements are visible and non-empty; currency KPIs match `^$[\d,]+$`.
-- Verify: `cd accountable && go test ./...`
-
-## Open decision (operator)
-
-The rig policy rejects `npx playwright test`. The ten specs exist on disk with validated content. Choose one before the phase closes:
-1. Allow the Playwright run for week1-e2e, or
-2. Keep the Go-only gate and record that the Playwright specs were not executed in this phase.
-
-Until that decision is recorded, crm-mks stays in_progress and the nine closed beads keep their closed state.
-
-## Verification order
-
-1. Run `cd accountable && go test ./...` for each bead's Verify line.
-2. Confirm the nine closed beads still have valid files on disk.
-3. Record the operator decision above, then close crm-mks.
-
-## Future considerations
-
-- Playwright worker count and timing are not specified in SPEC and are not acceptance criteria.
+- Scope: KPIs #dash-expected-revenue, #dash-won-month, #dash-open-value, #dash-open-count, plus #dash-stage-chart and #dash-stage-totals.
+- Architecture: SPEC dashboard section; /api/dashboard; money formatting.
+- Acceptance: each KPI is visible and non-empty after navigating back to the dashboard; currency KPIs match a dollar amount pattern; the chart and totals containers are attached.
