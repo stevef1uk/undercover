@@ -1,55 +1,68 @@
-# Implementation plan
+# Implementation plan: week1-ui
 
-Active phase: week1-ui. Scope is limited to the five required_files for this phase. Beads for other phases (auth-and-attribution, search-and-dashboard-api, week1-e2e) are not part of this plan.
+Active phase: week1-ui. Setup-only UI phase. It owns no test files and no test IDs. Browser behaviour is verified by week1-e2e. Scope is limited to the five paths in required_files. Later phases (week1-e2e specs, Go search and dashboard files) get their own beads and are out of scope here.
+
+Verification for every bead: `cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`. The go test step is a regression gate only. It creates no test file.
 
 ## Bead map
 
 ### crm-9y5: accountable/web/index.html
-- Scope: single-page shell with the sign-in view, user initials menu, light/dark theme toggle, top-bar global search box, attribution display, and the Dashboard, Organizations, Contacts, Deals and Pipeline sections.
-- Architecture: architecture.md Frontend entry (index.html, app.js, style.css); SPEC.md frontend.md sign-in view, user menu, theme toggle, global search bar.
-- Interfaces: static HTML served by GET / ; no exported symbols.
+- Scope: single page shell with Dashboard, Organizations, Contacts, Deals and Pipeline sections; sign-in view; user initials menu holding the theme toggle and Sign out; top-bar global search box.
+- Architecture: Frontend (accountable/web/index.html) in architecture.md; SPEC.md Area files, frontend.md.
+- Interfaces: static HTML served at GET / by the existing handler; no exported symbols.
 - Depends on: <none>
-- Consumed by: accountable/web/app.js and the e2e specs (selectors via getByRole, getByText, getByLabel).
-- Acceptance: sign-in form has labelled email and password fields; initials menu and theme toggle are reachable by role; global search input sits in the top bar; the five nav items exist for Dashboard, Organizations, Contacts, Deals and Pipeline.
+- Consumed by: accountable/web/app.js (DOM ids and roles it binds to), accountable/web/style.css (class names it styles).
+- Acceptance: contains all five nav items and a sign-in form with email and password fields; contains the top-bar search input; contains the initials menu trigger and the theme toggle; no inline script that bypasses accountable/web/app.js.
 - Verify: cd accountable && go test ./... && cd .. && node --check accountable/web/app.js
 
 ### crm-3e1: accountable/web/app.js
-- Scope: client logic for sign-in via POST /api/auth/login, sign-out, session check via GET /api/auth/me, theme toggle, debounced top-bar search against GET /api/search?q= (300ms), attribution display of created_by and updated_by names, and enriched dashboard rendering from GET /api/dashboard.
-- Architecture: architecture.md Frontend entry; SPEC.md frontend.md; Quality Q1 (search debounces within 300ms) and Q2 (no uncaught console errors).
-- Interfaces: browser script with no exports; consumes only the HTTP routes in the architecture.md HTTP table.
-- Depends on: accountable/web/index.html (DOM ids and roles).
-- Consumed by: accountable/e2e/*.spec.ts through the rendered DOM.
-- Acceptance: node --check passes; a failed login shows "invalid email or password"; search requests are debounced to 300ms; dashboard renders pipeline value, expected revenue, won-this-month and follow-up counts from GET /api/dashboard.
+- Scope: sign-in flow against the sign-in route, session check via GET /api/auth/me, initials menu, light/dark theme toggle persisted across reloads, debounced top-bar search (300ms) against GET /api/search?q=, attribution display, enriched dashboard and pipeline rendering from GET /api/dashboard.
+- Architecture: Frontend (accountable/web/app.js) in architecture.md; frontend.md; Q1 debounce rule in SPEC.md.
+- Interfaces: browser script only; no exported module symbols.
+- Depends on: accountable/web/index.html (element ids and roles).
+- Consumed by: week1-e2e Playwright specs drive these interactions.
+- Acceptance: search input is debounced by at least 300ms before a request; theme choice persists; sign-out clears the session and returns to the sign-in view; no uncaught exceptions on load; passes node --check.
 - Verify: cd accountable && go test ./... && cd .. && node --check accountable/web/app.js
 
 ### crm-wwu: accountable/web/style.css
-- Scope: light and dark colour tokens, stage colours for the six pipeline stages, typography, visible focus rings on interactive controls, and prefers-reduced-motion handling.
-- Architecture: architecture.md Frontend entry; SPEC.md visual-design.md; Quality Q3 (keyboard focus rings, reduced motion).
-- Interfaces: stylesheet under accountable/web/; no exports.
-- Depends on: accountable/web/index.html (class names and ids).
-- Consumed by: accountable/web/app.js (theme class toggled on the root element).
-- Acceptance: dark theme class overrides the light tokens; each stage has a distinct colour; :focus-visible rings are present on buttons, inputs and links; animations are disabled under prefers-reduced-motion: reduce.
+- Scope: light and dark colour tokens, stage colours for the six pipeline stages, focus rings on interactive controls, prefers-reduced-motion handling.
+- Architecture: visual-design.md in SPEC.md Area files; architecture.md Frontend.
+- Interfaces: stylesheet only; no exported symbols.
+- Depends on: accountable/web/index.html (selectors).
+- Consumed by: accountable/web/index.html at load time.
+- Acceptance: every interactive control has a visible focus ring; animations are disabled or reduced under prefers-reduced-motion; dark theme overrides the same token set as light.
 - Verify: cd accountable && go test ./... && cd .. && node --check accountable/web/app.js
 
 ### crm-eja: accountable/package.json
-- Scope: Playwright dependency manifest for the E2E suite. Declares @playwright/test and a test script that runs npx playwright test.
-- Architecture: architecture.md E2E / integration testing; docs/TECH_STACK.md.
-- Interfaces: npm package manifest; no code exports.
+- Scope: Playwright dependency manifest for the E2E harness. Declares @playwright/test and the npm script used to run the suite.
+- Architecture: E2E / integration testing in architecture.md; Delivery phases week1-ui.
+- Interfaces: npm manifest; no exported symbols.
 - Depends on: <none>
-- Consumed by: accountable/playwright.config.ts and accountable/e2e/*.spec.ts.
-- Acceptance: valid JSON; devDependencies include @playwright/test; scripts include a test entry that invokes playwright.
+- Consumed by: accountable/playwright.config.ts (resolves the test runner); week1-e2e specs.
+- Acceptance: valid JSON; lists @playwright/test as a dev dependency; no runtime dependencies beyond the test runner.
 - Verify: cd accountable && go test ./... && cd .. && node --check accountable/web/app.js
 
 ### crm-hx3: accountable/playwright.config.ts
-- Scope: Playwright config with baseURL http://localhost:8080, testDir ./e2e, and a webServer entry that starts the Go entrypoint in accountable/cmd/server/main.go from the accountable directory. The server is not started during planning.
-- Architecture: architecture.md E2E section; SPEC.md Quality Q4 (Chromium via Playwright).
-- Interfaces: default export of the Playwright config object.
-- Depends on: accountable/package.json.
-- Consumed by: accountable/e2e/harness.spec.ts (week1-e2e phase).
-- Acceptance: config sets baseURL http://localhost:8080; webServer launches the accountable/cmd/server/main.go entrypoint; Chromium is the configured browser project.
+- Scope: Playwright configuration with baseURL http://localhost:8080 and a webServer entry that runs the Go server from accountable/.
+- Architecture: E2E / integration testing in architecture.md; the webServer entry launches the entrypoint accountable/cmd/server/main.go using the SPEC launch command from accountable/.
+- Interfaces: default export of a Playwright config object; no other exported symbols.
+- Depends on: accountable/package.json (test runner dependency).
+- Consumed by: accountable/e2e/harness.spec.ts and all week1-e2e specs.
+- Acceptance: baseURL equals http://localhost:8080; webServer command is the verbatim launch command from SPEC; the config type-checks against @playwright/test.
 - Verify: cd accountable && go test ./... && cd .. && node --check accountable/web/app.js
 
-## Notes
+## Dependency order
 
-- Existing beads were reused. No new beads were created for week1-ui paths.
-- Closed beads (crm-9y5, crm-3e1, crm-wwu, crm-eja) are reopened by planning sync if their files are missing or stubbed on disk.
+1. accountable/package.json (crm-eja)
+2. accountable/playwright.config.ts (crm-hx3), depends on package.json
+3. accountable/web/index.html (crm-9y5)
+4. accountable/web/style.css (crm-wwu), depends on index.html selectors
+5. accountable/web/app.js (crm-3e1), depends on index.html element ids
+
+## YAGNI
+
+Nothing beyond SPEC is in scope: no roles, no OAuth, no CSV import or export, no mobile layout, no undo, no custom pipeline stages.
+
+## Future considerations
+
+- The week1-e2e phase adds the ten Playwright specs and is planned separately.
