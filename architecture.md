@@ -212,6 +212,8 @@ Each spec uses real click, submit or type actions followed by a DOM or API state
 
 ## E2E / integration testing
 
+Tooling note: `npx playwright test` is the SPEC-mandated E2E command (SPEC.md Q4; docs/TECH_STACK.md; docs/specs/testing.md). The week1-e2e verify command therefore remains `cd accountable && go test ./... && npx playwright test`. The rig polecat scope guard must permit the Node/Playwright toolchain (npx, @playwright/test, accountable/package.json) for week1-ui and week1-e2e; this is a rig-policy decision for the mayor/orchestrator and does not change the architecture.
+
 The Playwright suite lives in `accountable/e2e/` and is configured by `accountable/playwright.config.ts` with `baseURL: 'http://localhost:8080'`. The config assumes the Go server is running from `cd accountable && go run ./cmd/server`, or starts it through a `webServer` entry that runs the same command. Each spec file maps to one row of the SPEC Playwright coverage table:
 
 - `accountable/e2e/navigation.spec.ts`: all five nav items are visible, each switches the visible section, and the active nav item is marked.
