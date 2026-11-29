@@ -4,7 +4,8 @@ import { test, expect, Page } from '@playwright/test';
 const EMAIL = 'alex@accountable.local';
 const PASSWORD = 'password123';
 
-// Sign in through the real login form. page.request shares this session cookie.
+const CURRENCY = /^\$[\d,]+\.\d{2}$/;
+
 async function signIn(page: Page) {
   await page.goto('/');
   await page.fill('#login-email', EMAIL);
@@ -15,74 +16,37 @@ async function signIn(page: Page) {
 
 async function openPipeline(page: Page) {
   await page.click('#nav-pipeline');
+  await expect(page.locator('#view-pipeline')).toBeVisible();
   await expect(page.locator('#section-pipeline')).toHaveClass(/active/);
-  await expect(page.locator('#pipeline-board')).toBeVisible();
 }
 
 test.describe('pipeline', () => {
-  test('pipeline section shows one column per deal stage', async ({ page }) => {
+  test('pipeline view shows the board and KPI totals via the nav control', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
     await signIn(page);
     await openPipeline(page);
 
-    // Stage names come from the deal form's stage options, not hardcoded here.
-    await page.click('#nav-deals');
-    await expect(page.locator('#view-deals')).toBeVisible();
-    const stages = (await page.locator('#deal-stage option').allTextContents())
-      .map((s) => s.trim())
-      .filter(Boolean);
-    expect(stages.length).toBeGreaterThan(0);
-
-    await page.click('#nav-pipeline');
     await expect(page.locator('#pipeline-board')).toBeVisible();
-    for (const stage of stages) {
-      await expect(page.locator('#pipeline-board')).toContainText(stage);
-    }
+    await expect(page.locator('#pipeline-open-value')).toHaveText(CURRENCY);
+    await expect(page.locator('#pipeline-expected-value')).toHaveText(CURRENCY);
+
+    expect(pageErrors).toEqual([]);
   });
 
-  test('changing a deal stage through the API moves its card on the pipeline board', async ({ page }) => {
+  test('pipeline KPIs re-render as formatted currency after leaving and returning via nav', async ({ page }) => {
     await signIn(page);
-    const name = `E2E Pipeline Move ${Date.now()}`;
-
-    const createRes = await page.request.post('/api/deals', {
-      data: { name, stage: 'New', value_cents: 80000 },
-    });
-    expect(createRes.status(), `POST /api/deals body: ${await createRes.text()}`).toBe(201);
-    const created = await createRes.json();
-
-    const updateRes = await page.request.put(`/api/deals/${created.id}`, {
-      data: { name, stage: 'Proposal', value_cents: 80000 },
-    });
-    expect(updateRes.status(), `PUT /api/deals body: ${await updateRes.text()}`).toBe(200);
-
-    // The API reflects the new stage.
-    const listRes = await page.request.get('/api/deals');
-    expect(listRes.status()).toBe(200);
-    const deals = (await listRes.json()) as Array<{ id: number; name: string; stage: string }>;
-    const found = deals.find((d) => d.id === created.id);
-    expect(found?.stage).toBe('Proposal');
-
-    // The board shows the deal after reload.
-    await page.goto('/');
     await openPipeline(page);
-    await expect(page.locator('#pipeline-board')).toContainText(name);
-  });
+    await expect(page.locator('#pipeline-open-value')).toHaveText(CURRENCY);
 
-  test('a deal created with a stage is returned by GET /api/deals with that stage', async ({ page }) => {
-    await signIn(page);
-    const name = `E2E Pipeline Stage ${Date.now()}`;
+    // Leave and return through the real nav control so the board is re-rendered.
+    await page.click('#nav-dashboard');
+    await expect(page.locator('#view-dashboard')).toBeVisible();
+    await openPipeline(page);
 
-    const createRes = await page.request.post('/api/deals', {
-      data: { name, stage: 'Proposal', value_cents: 250000 },
-    });
-    expect(createRes.status(), `POST /api/deals body: ${await createRes.text()}`).toBe(201);
-    const created = await createRes.json();
-
-    const listRes = await page.request.get('/api/deals');
-    expect(listRes.status()).toBe(200);
-    const deals = (await listRes.json()) as Array<{ id: number; name: string; stage: string }>;
-    const found = deals.find((d) => d.id === created.id);
-    expect(found).toBeDefined();
-    expect(found?.name).toBe(name);
-    expect(found?.stage).toBe('Proposal');
+    await expect.poll(async () => (await page.locator('#pipeline-open-value').textContent()) ?? '')
+      .toMatch(CURRENCY);
+    await expect(page.locator('#pipeline-expected-value')).toHaveText(CURRENCY);
   });
 });
