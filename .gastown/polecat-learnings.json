@@ -17,13 +17,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
-      "source": "qa_rework",
-      "hits": 4,
-      "updated_at": "2026-11-28T17:28:40Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1: GET /api/search route is missing session authentication, violating U4\",\"findings\":[{\"summary\":\"GET /api/s...",
       "source": "qa_rework",
       "hits": 1,
@@ -56,6 +49,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-29T06:58:40Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
+      "source": "qa_rework",
+      "hits": 5,
+      "updated_at": "2026-11-29T07:01:24Z"
     }
   ]
 }
