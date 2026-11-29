@@ -4,7 +4,7 @@
   var state = { view: 'dashboard', orgs: [], stages: [] };
 
   function $(id) { return document.getElementById(id); }
-  function money(n) { return '$' + Number(n || 0).toLocaleString('en-US'); }
+  function money(cents) { return '$' + (Number(cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function esc(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : String(s);
@@ -158,12 +158,12 @@
   function loadDashboard() {
     return api('GET', '/api/dashboard').then(function (d) {
       d = d || {};
-      $('dash-expected-revenue').textContent = money(d.expected_revenue);
-      $('dash-won-month').textContent = money(d.won_this_month);
-      $('dash-open-value').textContent = money(d.open_pipeline_value);
+      $('dash-expected-revenue').textContent = money(d.expected_revenue_cents);
+      $('dash-won-month').textContent = money(d.won_this_month_cents);
+      $('dash-open-value').textContent = money(d.open_pipeline_cents);
       $('dash-open-count').textContent = String(d.open_deals || 0);
       $('dash-stage-totals').innerHTML = arr(d.stage_breakdown).map(function (s) {
-        return '<li>' + esc(s.stage) + ': ' + money(s.value) + '</li>';
+        return '<li>' + esc(s.stage) + ': ' + money(s.value_cents) + '</li>';
       }).join('');
       $('dash-overdue').innerHTML = arr(d.overdue_followups).map(followup).join('');
       $('dash-upcoming').innerHTML = arr(d.upcoming_followups).map(followup).join('');

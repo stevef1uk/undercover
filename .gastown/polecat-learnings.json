@@ -3,14 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "Avoid in schema.go: internal/api/handlers.go:24:36: undefined: healthHandler",
-      "source": "verify_fix",
-      "bead_path": "accountable/internal/store/schema.go",
-      "hits": 1,
-      "updated_at": "2026-11-28T16:32:11Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: Root cause: Implementation defect in frontend code (`accountable/web/app.js`) failing to meet UI specifications K6 and P6 for...",
       "source": "qa_rework",
       "hits": 1,
@@ -57,6 +49,13 @@
       "source": "qa_rework",
       "hits": 10,
       "updated_at": "2026-11-29T06:49:28Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: Root cause: Multiple frontend data access issues (API route mismatch, field name mismatch, currency conversion) indicate backe...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-29T06:58:40Z"
     }
   ]
 }
