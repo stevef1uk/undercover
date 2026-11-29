@@ -38,4 +38,58 @@ test.describe('organizations', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('an organization can be edited and the filter shows the new name', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await signIn(page);
+    const stamp = Date.now();
+    const name = `E2E Org Edit ${stamp}`;
+    const renamed = `E2E Org Renamed ${stamp}`;
+
+    const createRes = await page.request.post('/api/organizations', { data: { name } });
+    expect(createRes.status(), `POST /api/organizations body: ${await createRes.text()}`).toBe(201);
+    const created = await createRes.json();
+
+    const updateRes = await page.request.put(`/api/organizations/${created.id}`, {
+      data: { name: renamed },
+    });
+    expect(updateRes.status(), `PUT /api/organizations body: ${await updateRes.text()}`).toBe(200);
+
+    await openOrganizations(page);
+    await page.fill('#org-filter', renamed);
+    await expect(page.locator('#org-table-body')).toContainText(renamed);
+
+    await page.fill('#org-filter', name);
+    await expect(page.locator('#org-table-body tr', { hasText: name })).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('deleting the last matching organization leaves the table empty for that filter', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    // Accept any confirm() prompt the Delete button may raise.
+    page.on('dialog', (dialog) => dialog.accept());
+
+    await signIn(page);
+    const stamp = Date.now();
+    const name = `E2E Org Delete ${stamp}`;
+
+    const createRes = await page.request.post('/api/organizations', { data: { name } });
+    expect(createRes.status(), `POST /api/organizations body: ${await createRes.text()}`).toBe(201);
+
+    await openOrganizations(page);
+    await page.fill('#org-filter', name);
+    const row = page.locator('#org-table-body tr', { hasText: name });
+    await expect(row).toHaveCount(1);
+
+    await row.locator('.org-delete').click();
+
+    await expect(page.locator('#org-table-body tr', { hasText: name })).toHaveCount(0);
+    await expect(page.locator('#org-table-body')).not.toContainText(name);
+
+    expect(pageErrors).toEqual([]);
+  });
 });

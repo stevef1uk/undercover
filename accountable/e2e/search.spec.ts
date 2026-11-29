@@ -82,4 +82,34 @@ test.describe('global search', () => {
     await expect(page.locator('#search-results')).toBeHidden();
     await expect(page.locator('#search-results li')).toHaveCount(0);
   });
+
+  test('clicking a search result navigates to its section and hides the results', async ({ page }) => {
+    await signIn(page);
+
+    const token = `Nav${Date.now()}`;
+    const orgName = `${token} Corp`;
+    const orgRes = await page.request.post('/api/organizations', {
+      data: { name: orgName, industry: 'Software' },
+    });
+    expect(orgRes.ok()).toBeTruthy();
+
+    const searchResponse = page.waitForResponse(
+      (r) => r.url().includes('/api/search') && r.url().includes(encodeURIComponent(token)),
+    );
+    await page.fill('#global-search', token);
+    await searchResponse;
+
+    const result = page.locator('#search-results li.search-result', { hasText: orgName });
+    await expect(result).toBeVisible();
+    await result.click();
+
+    // The click navigates to the organization's section.
+    await expect(page.locator('#view-organizations')).toBeVisible();
+    await expect(page.locator('#section-organizations')).toHaveClass(/active/);
+    await expect(page.locator('#org-table-body')).toContainText(orgName);
+
+    // Selecting a result closes the list and clears the search box.
+    await expect(page.locator('#search-results')).toBeHidden();
+    await expect(page.locator('#global-search')).toHaveValue('');
+  });
 });

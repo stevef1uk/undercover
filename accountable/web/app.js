@@ -259,6 +259,15 @@
       .catch(function () {});
   });
 
+  // Delegated handler for organization deletes; the table is rebuilt on every load.
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button.org-delete') : null;
+    if (!btn) return;
+    api('DELETE', '/api/organizations/' + encodeURIComponent(btn.getAttribute('data-id')))
+      .then(function () { return loadOrgs(); })
+      .catch(function () {});
+  });
+
   // ---- Pipeline ----
 
   function loadPipeline() {
