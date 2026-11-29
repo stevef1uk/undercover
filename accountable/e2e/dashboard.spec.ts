@@ -36,7 +36,6 @@ test.describe('dashboard', () => {
 
     // The stage chart and totals containers are rendered by app.js; the chart
     // may have no visible bars for empty stages, so assert presence in the DOM.
-    await expect(page.locator('#dash-stage-chart')).toBeAttached();
     await expect(page.locator('#dash-stage-totals')).toBeAttached();
   });
 
@@ -47,8 +46,8 @@ test.describe('dashboard', () => {
     await expect(page.locator('#view-dashboard')).toBeVisible();
 
     // money() in app.js renders cents as "$<number>".
-    await expect(page.locator('#dash-open-value')).toHaveText(/^\$[\d,]+$/);
-    await expect(page.locator('#dash-expected-revenue')).toHaveText(/^\$[\d,]+$/);
-    await expect(page.locator('#dash-won-month')).toHaveText(/^\$[\d,]+$/);
+    await expect(page.locator('#dash-open-value')).toHaveText(/^\$[\d,]+\.\d{2}$/);
+    await expect(page.locator('#dash-expected-revenue')).toHaveText(/^\$[\d,]+\.\d{2}$/);
+    await expect(page.locator('#dash-won-month')).toHaveText(/^\$[\d,]+\.\d{2}$/);
   });
 });

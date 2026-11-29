@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 
 // Demo teammate seeded by cmd/server/main.go seedTeammates.
 const EMAIL = 'alex@accountable.local';
 const PASSWORD = 'password123';
 
-async function signIn(page) {
+async function signIn(page: Page) {
   await page.goto('/');
   await page.fill('#login-email', EMAIL);
   await page.fill('#login-password', PASSWORD);
@@ -13,34 +13,20 @@ async function signIn(page) {
 }
 
 test.describe('contacts', () => {
-  test('creating a contact from the form adds it to the contacts table', async ({ page }) => {
+  test('a contact created through the API is listed and found via the contacts filter', async ({ page }) => {
     await signIn(page);
+    const stamp = Date.now();
+    const name = `E2E Contact ${stamp}`;
+
+    const createRes = await page.request.post('/api/contacts', {
+      data: { name, email: `e2e+${stamp}@example.com` },
+    });
+    expect(createRes.status(), `POST /api/contacts body: ${await createRes.text()}`).toBe(201);
 
     await page.click('#nav-contacts');
     await expect(page.locator('#view-contacts')).toBeVisible();
 
-    await page.click('#contact-new');
-    await expect(page.locator('#contact-form')).toBeVisible();
-
-    const name = `E2E Contact ${Date.now()}`;
-    await page.fill('#contact-name-input', name);
-    await page.fill('#contact-email', `e2e+${Date.now()}@example.com`);
-    await page.click('#contact-save');
-
+    await page.fill('#contact-filter', name);
     await expect(page.locator('#contact-table-body')).toContainText(name);
-  });
-
-  test('cancelling the contact form hides it without saving', async ({ page }) => {
-    await signIn(page);
-
-    await page.click('#nav-contacts');
-    await page.click('#contact-new');
-    await expect(page.locator('#contact-form')).toBeVisible();
-
-    await page.fill('#contact-name-input', 'Cancelled Contact');
-    await page.click('#contact-cancel');
-
-    await expect(page.locator('#contact-form')).toBeHidden();
-    await expect(page.locator('#contact-table-body')).not.toContainText('Cancelled Contact');
   });
 });

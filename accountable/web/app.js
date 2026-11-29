@@ -61,6 +61,10 @@
     state.view = name;
     document.querySelectorAll('.view').forEach(function (v) {
       v.classList.toggle('hidden', v.id !== 'view-' + name);
+      v.classList.toggle('active', v.id === 'view-' + name);
+    });
+    document.querySelectorAll('[id^="section-"]').forEach(function (s) {
+      s.classList.toggle('active', s.id === 'section-' + name);
     });
     document.querySelectorAll('.nav-link').forEach(function (l) {
       l.classList.toggle('active', l.getAttribute('data-view') === name);
