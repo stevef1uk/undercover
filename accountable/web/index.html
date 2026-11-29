@@ -23,11 +23,11 @@
     <header id="top-bar" class="top-bar app-header">
       <h1>Accountable CRM</h1>
       <nav class="app-nav">
-        <button type="button" class="nav-link" data-view="dashboard">Dashboard</button>
-        <button type="button" class="nav-link" data-view="organizations">Organizations</button>
-        <button type="button" class="nav-link" data-view="contacts">Contacts</button>
-        <button type="button" class="nav-link" data-view="deals">Deals</button>
-        <button type="button" class="nav-link" data-view="pipeline">Pipeline</button>
+        <button type="button" id="nav-dashboard" class="nav-link" data-view="dashboard">Dashboard</button>
+        <button type="button" id="nav-organizations" class="nav-link" data-view="organizations">Organizations</button>
+        <button type="button" id="nav-contacts" class="nav-link" data-view="contacts">Contacts</button>
+        <button type="button" id="nav-deals" class="nav-link" data-view="deals">Deals</button>
+        <button type="button" id="nav-pipeline" class="nav-link" data-view="pipeline">Pipeline</button>
       </nav>
       <div class="top-bar-right">
         <div class="global-search-wrap">
@@ -49,6 +49,7 @@
     </header>
 
     <main class="app-main">
+      <div id="section-dashboard" class="section-wrap active">
       <section id="view-dashboard" class="view app-section">
         <h2>Dashboard</h2>
         <div class="kpis">
@@ -64,7 +65,9 @@
         <h3>Upcoming follow-ups</h3>
         <ul id="dash-upcoming"></ul>
       </section>
+      </div>
 
+      <div id="section-organizations" class="section-wrap">
       <section id="view-organizations" class="view app-section hidden">
         <h2>Organizations</h2>
         <input id="org-filter" type="search" placeholder="Filter organizations">
@@ -75,7 +78,9 @@
           <tbody id="org-table-body"></tbody>
         </table>
       </section>
+      </div>
 
+      <div id="section-contacts" class="section-wrap">
       <section id="view-contacts" class="view app-section hidden">
         <h2>Contacts</h2>
         <input id="contact-filter" type="search" placeholder="Filter contacts">
@@ -89,7 +94,9 @@
         <h3>Add contact</h3>
         <select id="contact-org"></select>
       </section>
+      </div>
 
+      <div id="section-deals" class="section-wrap">
       <section id="view-deals" class="view app-section hidden">
         <h2>Deals</h2>
         <input id="deal-filter" type="search" placeholder="Filter deals">
@@ -104,7 +111,9 @@
         <select id="deal-org-select"></select>
         <select id="deal-stage"></select>
       </section>
+      </div>
 
+      <div id="section-pipeline" class="section-wrap">
       <section id="view-pipeline" class="view app-section hidden">
         <h2>Pipeline</h2>
         <div class="kpis">
@@ -113,6 +122,7 @@
         </div>
         <div id="pipeline-board" class="pipeline-board"></div>
       </section>
+      </div>
     </main>
   </div>
 

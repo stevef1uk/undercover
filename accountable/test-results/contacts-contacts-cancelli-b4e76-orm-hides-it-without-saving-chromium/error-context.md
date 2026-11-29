@@ -18,7 +18,7 @@ Test timeout of 10000ms exceeded.
 ```
 Error: page.click: Test timeout of 10000ms exceeded.
 Call log:
-  - waiting for locator('#nav-contacts')
+  - waiting for locator('#contact-new')
 
 ```
 
@@ -31,7 +31,7 @@ Call log:
     - navigation [ref=e5]:
       - button "Dashboard" [ref=e6] [cursor=pointer]
       - button "Organizations" [ref=e7] [cursor=pointer]
-      - button "Contacts" [ref=e8] [cursor=pointer]
+      - button "Contacts" [active] [ref=e8] [cursor=pointer]
       - button "Deals" [ref=e9] [cursor=pointer]
       - button "Pipeline" [ref=e10] [cursor=pointer]
     - generic [ref=e11]:
@@ -78,9 +78,9 @@ Call log:
   33 |   test('cancelling the contact form hides it without saving', async ({ page }) => {
   34 |     await signIn(page);
   35 | 
-> 36 |     await page.click('#nav-contacts');
+  36 |     await page.click('#nav-contacts');
+> 37 |     await page.click('#contact-new');
      |                ^ Error: page.click: Test timeout of 10000ms exceeded.
-  37 |     await page.click('#contact-new');
   38 |     await expect(page.locator('#contact-form')).toBeVisible();
   39 | 
   40 |     await page.fill('#contact-name-input', 'Cancelled Contact');

@@ -12,32 +12,33 @@
 # Error details
 
 ```
-Test timeout of 10000ms exceeded.
-```
+Error: expect(locator).toBeVisible() failed
 
-```
-Error: page.click: Test timeout of 10000ms exceeded.
+Locator:  locator('#view-dashboard')
+Expected: visible
+Received: hidden
+Timeout:  5000ms
+
 Call log:
-  - waiting for locator('#nav-dashboard')
+  - Expect "toBeVisible" with timeout 5000ms
+  - waiting for locator('#view-dashboard')
+    14 × locator resolved to <section id="view-dashboard" class="view app-section">…</section>
+       - unexpected value "hidden"
 
 ```
-
-# Page snapshot
 
 ```yaml
-- generic [ref=e2]:
-  - banner [ref=e3]:
-    - heading "Accountable CRM" [level=1] [ref=e4]
-    - navigation [ref=e5]:
-      - button "Dashboard" [ref=e6] [cursor=pointer]
-      - button "Organizations" [ref=e7] [cursor=pointer]
-      - button "Contacts" [ref=e8] [cursor=pointer]
-      - button "Deals" [ref=e9] [cursor=pointer]
-      - button "Pipeline" [ref=e10] [cursor=pointer]
-    - generic [ref=e11]:
-      - searchbox "Search" [ref=e13]
-      - button "AR" [ref=e15] [cursor=pointer]
-  - main [ref=e16]
+- banner:
+  - heading "Accountable CRM" [level=1]
+  - navigation:
+    - button "Dashboard"
+    - button "Organizations"
+    - button "Contacts"
+    - button "Deals"
+    - button "Pipeline"
+  - searchbox "Search"
+  - button "AR"
+- main
 ```
 
 # Test source
@@ -88,9 +89,9 @@ Call log:
   43 |   test('dashboard currency KPIs are formatted as USD', async ({ page }) => {
   44 |     await signIn(page);
   45 | 
-> 46 |     await page.click('#nav-dashboard');
-     |                ^ Error: page.click: Test timeout of 10000ms exceeded.
-  47 |     await expect(page.locator('#view-dashboard')).toBeVisible();
+  46 |     await page.click('#nav-dashboard');
+> 47 |     await expect(page.locator('#view-dashboard')).toBeVisible();
+     |                                                   ^ Error: expect(locator).toBeVisible() failed
   48 | 
   49 |     // money() in app.js renders cents as "$<number>".
   50 |     await expect(page.locator('#dash-open-value')).toHaveText(/^\$[\d,]+$/);

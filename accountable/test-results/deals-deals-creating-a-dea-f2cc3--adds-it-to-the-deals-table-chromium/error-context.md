@@ -19,6 +19,20 @@ Test timeout of 10000ms exceeded.
 Error: page.click: Test timeout of 10000ms exceeded.
 Call log:
   - waiting for locator('#nav-deals')
+    - locator resolved to <button type="button" id="nav-deals" class="nav-link" data-view="deals">Deals</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    19 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
 
 ```
 

@@ -12,32 +12,33 @@
 # Error details
 
 ```
-Test timeout of 10000ms exceeded.
-```
+Error: expect(locator).toBeVisible() failed
 
-```
-Error: page.click: Test timeout of 10000ms exceeded.
+Locator:  locator('#view-organizations')
+Expected: visible
+Received: hidden
+Timeout:  5000ms
+
 Call log:
-  - waiting for locator('#nav-organizations')
+  - Expect "toBeVisible" with timeout 5000ms
+  - waiting for locator('#view-organizations')
+    14 × locator resolved to <section id="view-organizations" class="view app-section">…</section>
+       - unexpected value "hidden"
 
 ```
-
-# Page snapshot
 
 ```yaml
-- generic [ref=e2]:
-  - banner [ref=e3]:
-    - heading "Accountable CRM" [level=1] [ref=e4]
-    - navigation [ref=e5]:
-      - button "Dashboard" [ref=e6] [cursor=pointer]
-      - button "Organizations" [ref=e7] [cursor=pointer]
-      - button "Contacts" [ref=e8] [cursor=pointer]
-      - button "Deals" [ref=e9] [cursor=pointer]
-      - button "Pipeline" [ref=e10] [cursor=pointer]
-    - generic [ref=e11]:
-      - searchbox "Search" [ref=e13]
-      - button "AR" [ref=e15] [cursor=pointer]
-  - main [ref=e16]
+- banner:
+  - heading "Accountable CRM" [level=1]
+  - navigation:
+    - button "Dashboard"
+    - button "Organizations"
+    - button "Contacts"
+    - button "Deals"
+    - button "Pipeline"
+  - searchbox "Search"
+  - button "AR"
+- main
 ```
 
 # Test source
@@ -62,9 +63,9 @@ Call log:
   17 |     await signIn(page);
   18 | 
   19 |     // Leave the dashboard and come back through the real nav control.
-> 20 |     await page.click('#nav-organizations');
-     |                ^ Error: page.click: Test timeout of 10000ms exceeded.
-  21 |     await expect(page.locator('#view-organizations')).toBeVisible();
+  20 |     await page.click('#nav-organizations');
+> 21 |     await expect(page.locator('#view-organizations')).toBeVisible();
+     |                                                       ^ Error: expect(locator).toBeVisible() failed
   22 | 
   23 |     await page.click('#nav-dashboard');
   24 |     await expect(page.locator('#view-dashboard')).toBeVisible();
