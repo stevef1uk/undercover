@@ -15,7 +15,7 @@
 Error: expect(locator).toContainText(expected) failed
 
 Locator: locator('#dash-upcoming')
-Expected substring: "E2E Follow-up 1795943729431"
+Expected substring: "E2E Follow-up 1795943992652"
 Received string:    ""
 Timeout: 5000ms
 
@@ -40,12 +40,12 @@ Call log:
   - button "AR"
 - main:
   - heading "Dashboard" [level=2]
-  - text: "Expected revenue: $196,999.00 Won this month: $2,800.00 Open pipeline: $196,999.00 Open deals: 250"
+  - text: "Expected revenue: $204,268.00 Won this month: $2,900.00 Open pipeline: $204,268.00 Open deals: 256"
   - heading "Stage totals" [level=3]
   - list:
-    - listitem: "Won: $2,800.00"
-    - listitem: "New: $163,999.00"
-    - listitem: "Proposal: $33,000.00"
+    - listitem: "Won: $2,900.00"
+    - listitem: "New: $167,968.00"
+    - listitem: "Proposal: $36,300.00"
   - heading "Overdue follow-ups" [level=3]
   - list
   - heading "Upcoming follow-ups" [level=3]

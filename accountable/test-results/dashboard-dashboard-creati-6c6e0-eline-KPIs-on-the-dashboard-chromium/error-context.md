@@ -14,8 +14,8 @@
 ```
 Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: 251
-Received: 253
+Expected: 258
+Received: 261
 
 Call Log:
 - Timeout 5000ms exceeded while waiting on the predicate
@@ -40,15 +40,15 @@ Call Log:
     - generic [ref=e18]:
       - heading "Dashboard" [level=2] [ref=e19]
       - generic [ref=e20]:
-        - generic [ref=e21]: "Expected revenue: $200,968.00"
-        - generic [ref=e22]: "Won this month: $2,900.00"
-        - generic [ref=e23]: "Open pipeline: $200,968.00"
-        - generic [ref=e24]: "Open deals: 253"
+        - generic [ref=e21]: "Expected revenue: $209,287.00"
+        - generic [ref=e22]: "Won this month: $3,000.00"
+        - generic [ref=e23]: "Open pipeline: $209,287.00"
+        - generic [ref=e24]: "Open deals: 261"
       - heading "Stage totals" [level=3] [ref=e25]
       - list [ref=e26]:
-        - listitem [ref=e27]: "Won: $2,900.00"
-        - listitem [ref=e28]: "New: $167,968.00"
-        - listitem [ref=e29]: "Proposal: $33,000.00"
+        - listitem [ref=e27]: "Won: $3,000.00"
+        - listitem [ref=e28]: "New: $172,987.00"
+        - listitem [ref=e29]: "Proposal: $36,300.00"
       - heading "Overdue follow-ups" [level=3] [ref=e30]
       - list
       - heading "Upcoming follow-ups" [level=3] [ref=e31]
