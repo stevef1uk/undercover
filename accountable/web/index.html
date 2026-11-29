@@ -7,41 +7,113 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="app-header">
-    <h1>Accountable CRM</h1>
-    <nav class="app-nav">
-      <a href="#dashboard">Dashboard</a>
-      <a href="#contacts">Contacts</a>
-      <a href="#organizations">Organizations</a>
-      <a href="#deals">Deals</a>
-      <a href="#activities">Activities</a>
-      <a href="#pipeline">Pipeline</a>
-      <a href="#search">Search</a>
-    </nav>
-  </header>
-  <main class="app-main">
-    <section id="dashboard" class="app-section">
-      <h2>Dashboard</h2>
-    </section>
-    <section id="contacts" class="app-section">
-      <h2>Contacts</h2>
-    </section>
-    <section id="organizations" class="app-section">
-      <h2>Organizations</h2>
-    </section>
-    <section id="deals" class="app-section">
-      <h2>Deals</h2>
-    </section>
-    <section id="activities" class="app-section">
-      <h2>Activities</h2>
-    </section>
-    <section id="pipeline" class="app-section">
-      <h2>Pipeline</h2>
-    </section>
-    <section id="search" class="app-section">
-      <h2>Search</h2>
-    </section>
-  </main>
+  <div id="login-view" class="login-view">
+    <form id="login-form" class="login-form">
+      <h1>Sign in to Accountable CRM</h1>
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" name="email" autocomplete="username" required>
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" name="password" autocomplete="current-password" required>
+      <button type="submit" id="login-submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <header id="top-bar" class="top-bar app-header">
+      <h1>Accountable CRM</h1>
+      <nav class="app-nav">
+        <button type="button" class="nav-link" data-view="dashboard">Dashboard</button>
+        <button type="button" class="nav-link" data-view="organizations">Organizations</button>
+        <button type="button" class="nav-link" data-view="contacts">Contacts</button>
+        <button type="button" class="nav-link" data-view="deals">Deals</button>
+        <button type="button" class="nav-link" data-view="pipeline">Pipeline</button>
+      </nav>
+      <div class="top-bar-right">
+        <div class="global-search-wrap">
+          <input id="global-search" type="search" placeholder="Search" autocomplete="off">
+          <ul id="search-results" class="search-results hidden"></ul>
+        </div>
+        <button type="button" id="theme-toggle">Dark</button>
+        <div id="user-menu-wrap" class="user-menu-wrap">
+          <button type="button" id="user-menu-button" class="user-menu-button">
+            <span id="user-menu-name"></span>
+          </button>
+          <div id="user-menu" class="user-menu hidden">
+            <button type="button" id="signout-button">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <section id="view-dashboard" class="view app-section">
+        <h2>Dashboard</h2>
+        <div class="kpis">
+          <div>Expected revenue: <span id="dash-expected-revenue">$0</span></div>
+          <div>Won this month: <span id="dash-won-month">$0</span></div>
+          <div>Open pipeline: <span id="dash-open-value">$0</span></div>
+          <div>Open deals: <span id="dash-open-count">0</span></div>
+        </div>
+        <h3>Stage totals</h3>
+        <ul id="dash-stage-totals"></ul>
+        <h3>Overdue follow-ups</h3>
+        <ul id="dash-overdue"></ul>
+        <h3>Upcoming follow-ups</h3>
+        <ul id="dash-upcoming"></ul>
+      </section>
+
+      <section id="view-organizations" class="view app-section hidden">
+        <h2>Organizations</h2>
+        <input id="org-filter" type="search" placeholder="Filter organizations">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Industry</th><th>Created by</th><th>Updated by</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="org-table-body"></tbody>
+        </table>
+      </section>
+
+      <section id="view-contacts" class="view app-section hidden">
+        <h2>Contacts</h2>
+        <input id="contact-filter" type="search" placeholder="Filter contacts">
+        <select id="contact-org-filter"></select>
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Organization</th><th>Created by</th><th>Updated by</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="contact-table-body"></tbody>
+        </table>
+        <h3>Add contact</h3>
+        <select id="contact-org"></select>
+      </section>
+
+      <section id="view-deals" class="view app-section hidden">
+        <h2>Deals</h2>
+        <input id="deal-filter" type="search" placeholder="Filter deals">
+        <select id="deal-stage-filter"></select>
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Stage</th><th>Value</th><th>Organization</th><th>Created by</th><th>Updated by</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="deal-table-body"></tbody>
+        </table>
+        <h3>Add deal</h3>
+        <select id="deal-org-select"></select>
+        <select id="deal-stage"></select>
+      </section>
+
+      <section id="view-pipeline" class="view app-section hidden">
+        <h2>Pipeline</h2>
+        <div class="kpis">
+          <div>Open pipeline: <span id="pipeline-open-value">$0</span></div>
+          <div>Expected revenue: <span id="pipeline-expected-value">$0</span></div>
+        </div>
+        <div id="pipeline-board" class="pipeline-board"></div>
+      </section>
+    </main>
+  </div>
+
   <script src="/app.js"></script>
 </body>
 </html>
