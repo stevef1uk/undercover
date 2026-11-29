@@ -231,13 +231,22 @@
     return api('GET', '/api/deals' + qs({ q: $('deal-filter').value, stage: $('deal-stage-filter').value }))
       .then(function (list) {
         $('deal-table-body').innerHTML = arr(list).map(function (d) {
-          return '<tr><td>' + esc(d.name) + '</td><td>' + esc(d.stage) + '</td><td>' + money(d.value) +
+          return '<tr><td>' + esc(d.name) + '</td><td>' + esc(d.stage) + '</td><td>' + money(d.value_cents) +
             '</td><td>' + esc(d.org_name || '') + '</td><td>' + esc(d.created_by) + '</td><td>' +
             esc(d.updated_by) + '</td><td>' +
             '<button type="button" class="deal-delete" data-id="' + esc(d.id) + '">Delete</button></td></tr>';
         }).join('');
       }).catch(function () {});
   }
+
+  // Delegated handler: the deal table is rebuilt on every load, so bind on document.
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button.deal-delete') : null;
+    if (!btn) return;
+    api('DELETE', '/api/deals/' + encodeURIComponent(btn.getAttribute('data-id')))
+      .then(function () { return loadDeals(); })
+      .catch(function () {});
+  });
 
   // ---- Pipeline ----
 

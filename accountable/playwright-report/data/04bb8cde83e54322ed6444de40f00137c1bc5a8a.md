@@ -14,8 +14,8 @@
 ```
 Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: 7564150
-Received: 7837600
+Expected: 161
+Received: 164
 
 Call Log:
 - Timeout 5000ms exceeded while waiting on the predicate
@@ -40,14 +40,14 @@ Call Log:
     - generic [ref=e18]:
       - heading "Dashboard" [level=2] [ref=e19]
       - generic [ref=e20]:
-        - generic [ref=e21]: "Expected revenue: $78,376.00"
-        - generic [ref=e22]: "Won this month: $1,000.00"
-        - generic [ref=e23]: "Open pipeline: $78,376.00"
-        - generic [ref=e24]: "Open deals: 140"
+        - generic [ref=e21]: "Expected revenue: $98,452.00"
+        - generic [ref=e22]: "Won this month: $1,500.00"
+        - generic [ref=e23]: "Open pipeline: $98,452.00"
+        - generic [ref=e24]: "Open deals: 164"
       - heading "Stage totals" [level=3] [ref=e25]
       - list [ref=e26]:
-        - listitem [ref=e27]: "Won: $1,000.00"
-        - listitem [ref=e28]: "New: $78,376.00"
+        - listitem [ref=e27]: "Won: $1,500.00"
+        - listitem [ref=e28]: "New: $98,452.00"
       - heading "Overdue follow-ups" [level=3] [ref=e29]
       - list
       - heading "Upcoming follow-ups" [level=3] [ref=e30]
@@ -152,9 +152,9 @@ Call Log:
   93  |     await page.click('#nav-dashboard');
   94  |     await expect(page.locator('#view-dashboard')).toBeVisible();
   95  | 
-  96  |     await expect.poll(() => readCount(page, '#dash-open-count')).toBe(beforeCount + 1);
-> 97  |     await expect.poll(() => readCents(page, '#dash-open-value')).toBe(beforeValue + dealAmount);
+> 96  |     await expect.poll(() => readCount(page, '#dash-open-count')).toBe(beforeCount + 1);
       |                                                                  ^ Error: expect(received).toBe(expected) // Object.is equality
+  97  |     await expect.poll(() => readCents(page, '#dash-open-value')).toBe(beforeValue + dealAmount);
   98  | 
   99  |     expect(errors, `console/page errors: ${errors.join('; ')}`).toEqual([]);
   100 |   });
