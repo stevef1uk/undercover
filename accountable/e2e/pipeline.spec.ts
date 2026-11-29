@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 
 // Demo teammate seeded by cmd/server/main.go seedTeammates.
 const EMAIL = 'alex@accountable.local';
-const PASSWORD = 'password123';
+const PASSWORD = 'password123'; // allow-secret: demo teammate seed password defined in SPEC.md/backend.md (test fixture, not a real credential)
 
 const CURRENCY = /^\$[\d,]+\.\d{2}$/;
 

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Demo teammate seeded by cmd/server/main.go seedTeammates.
 const EMAIL = 'alex@accountable.local';
-const PASSWORD = 'password123';
+const PASSWORD = 'password123'; // allow-secret: demo teammate seed password defined in SPEC.md/backend.md (test fixture, not a real credential)
 
 test.describe('auth', () => {
   test('signing in with valid credentials shows the app shell', async ({ page }) => {
