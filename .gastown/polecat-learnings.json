@@ -38,13 +38,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
-      "source": "qa_rework",
-      "hits": 5,
-      "updated_at": "2026-11-29T07:01:24Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1 spec compliance: frontend app.js calls GET /api/pipeline, GET /api/dashboard, and GET /api/stages but no s...",
       "source": "qa_rework",
       "hits": 1,
@@ -56,6 +49,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-29T07:05:39Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: LLM returned 3 consecutive empty responses",
+      "source": "qa_rework",
+      "hits": 6,
+      "updated_at": "2026-11-29T07:08:09Z"
     }
   ]
 }
