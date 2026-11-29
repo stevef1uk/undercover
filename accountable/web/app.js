@@ -241,7 +241,8 @@
     return api('GET', '/api/deals' + qs({ q: $('deal-filter').value, stage: $('deal-stage-filter').value }))
       .then(function (list) {
         $('deal-table-body').innerHTML = arr(list).map(function (d) {
-          return '<tr><td>' + esc(d.name) + '</td><td>' + esc(d.stage) + '</td><td>' + money(d.value_cents) +
+          var late = d.close_date && d.close_date < new Date().toISOString().slice(0, 10) && !isClosedStage(d.stage);
+          return '<tr' + (late ? ' class="late-open"' : '') + '><td>' + esc(d.name) + '</td><td>' + esc(d.stage) + '</td><td>' + money(d.value_cents) +
             '</td><td>' + esc(d.org_name || '') + '</td><td>' + esc(d.created_by) + '</td><td>' +
             esc(d.updated_by) + '</td><td>' +
             '<button type="button" class="deal-delete" data-id="' + esc(d.id) + '">Delete</button></td></tr>';
@@ -369,6 +370,22 @@
     $('contact-org-filter').addEventListener('change', loadContacts);
     $('deal-filter').addEventListener('input', loadDeals);
     $('deal-stage-filter').addEventListener('change', loadDeals);
+    $('deal-submit').addEventListener('click', function () {
+      var name = $('deal-name').value.trim();
+      var value = Number($('deal-value').value);
+      if (!name || !(value >= 0)) return;
+      var org = $('deal-org-select').value;
+      api('POST', '/api/deals', {
+        name: name,
+        org_id: org ? Number(org) : null,
+        stage: $('deal-stage').value,
+        value_cents: Math.round(value * 100)
+      }).then(function () {
+        $('deal-name').value = '';
+        $('deal-value').value = '';
+        return loadDeals();
+      }).catch(function () {});
+    });
   }
 
   function init() {

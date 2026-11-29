@@ -64,11 +64,11 @@ test.describe('deals', () => {
     const past = new Date(Date.now() - 30 * day).toISOString().slice(0, 10);
 
     const r1 = await page.request.post('/api/deals', {
-      data: { name: onTime, org_id: orgId, stage: 'New', value_cents: 100000, expected_close: future },
+      data: { name: onTime, org_id: orgId, stage: 'New', value_cents: 100000, close_date: future },
     });
     expect(r1.status(), `POST /api/deals body: ${await r1.text()}`).toBe(201);
     const r2 = await page.request.post('/api/deals', {
-      data: { name: late, org_id: orgId, stage: 'New', value_cents: 100000, expected_close: past },
+      data: { name: late, org_id: orgId, stage: 'New', value_cents: 100000, close_date: past },
     });
     expect(r2.status(), `POST /api/deals body: ${await r2.text()}`).toBe(201);
 
