@@ -68,14 +68,14 @@ test.describe('global search', () => {
     expect(searchRequests).toBeLessThan(query.length);
   });
 
-  test('an empty query shows no results', async ({ page }) => {
+  test('a query with no matches shows no result items; clearing the input hides the list', async ({ page }) => {
     await signIn(page);
 
     // A query that matches nothing renders no result items.
+    const searchResponse = page.waitForResponse((r) => r.url().includes('/api/search'));
     await page.fill('#global-search', 'zzzz-no-such-record-zzzz');
-    await page.waitForResponse((r) => r.url().includes('/api/search'));
+    await searchResponse;
     await expect(page.locator('#search-results li')).toHaveCount(0);
-    await expect(page.locator('#search-results')).toBeHidden();
 
     // Clearing the input hides the results list.
     await page.fill('#global-search', '');

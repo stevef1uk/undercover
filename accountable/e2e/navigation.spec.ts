@@ -1,8 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+
+// Demo teammate seeded by cmd/server/main.go seedTeammates.
+const EMAIL = 'alex@accountable.local';
+const PASSWORD = 'password123';
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.fill('#login-email', EMAIL);
+  await page.fill('#login-password', PASSWORD);
+  await page.click('#login-submit');
+  await expect(page.locator('#app-shell')).toBeVisible();
+}
 
 test.describe('navigation', () => {
   test('clicking nav items switches the visible section', async ({ page }) => {
-    await page.goto('/');
+    await signIn(page);
     await expect(page.locator('#section-dashboard')).toHaveClass(/active/);
 
     await page.click('#nav-organizations');

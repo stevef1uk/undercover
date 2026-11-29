@@ -14,8 +14,8 @@
 ```
 Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: 14861950
-Received: 15140400
+Expected: 251
+Received: 253
 
 Call Log:
 - Timeout 5000ms exceeded while waiting on the predicate
@@ -40,15 +40,15 @@ Call Log:
     - generic [ref=e18]:
       - heading "Dashboard" [level=2] [ref=e19]
       - generic [ref=e20]:
-        - generic [ref=e21]: "Expected revenue: $151,404.00"
-        - generic [ref=e22]: "Won this month: $2,300.00"
-        - generic [ref=e23]: "Open pipeline: $151,404.00"
-        - generic [ref=e24]: "Open deals: 212"
+        - generic [ref=e21]: "Expected revenue: $200,968.00"
+        - generic [ref=e22]: "Won this month: $2,900.00"
+        - generic [ref=e23]: "Open pipeline: $200,968.00"
+        - generic [ref=e24]: "Open deals: 253"
       - heading "Stage totals" [level=3] [ref=e25]
       - list [ref=e26]:
-        - listitem [ref=e27]: "Won: $2,300.00"
-        - listitem [ref=e28]: "New: $138,204.00"
-        - listitem [ref=e29]: "Proposal: $13,200.00"
+        - listitem [ref=e27]: "Won: $2,900.00"
+        - listitem [ref=e28]: "New: $167,968.00"
+        - listitem [ref=e29]: "Proposal: $33,000.00"
       - heading "Overdue follow-ups" [level=3] [ref=e30]
       - list
       - heading "Upcoming follow-ups" [level=3] [ref=e31]
@@ -153,9 +153,9 @@ Call Log:
   93  |     await page.click('#nav-dashboard');
   94  |     await expect(page.locator('#view-dashboard')).toBeVisible();
   95  | 
-  96  |     await expect.poll(() => readCount(page, '#dash-open-count')).toBe(beforeCount + 1);
-> 97  |     await expect.poll(() => readCents(page, '#dash-open-value')).toBe(beforeValue + dealAmount);
+> 96  |     await expect.poll(() => readCount(page, '#dash-open-count')).toBe(beforeCount + 1);
       |                                                                  ^ Error: expect(received).toBe(expected) // Object.is equality
+  97  |     await expect.poll(() => readCents(page, '#dash-open-value')).toBe(beforeValue + dealAmount);
   98  | 
   99  |     expect(errors, `console/page errors: ${errors.join('; ')}`).toEqual([]);
   100 |   });

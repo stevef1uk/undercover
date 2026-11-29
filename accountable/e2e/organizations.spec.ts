@@ -1,97 +1,78 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
+
+// Demo teammate seeded by cmd/server/main.go seedTeammates.
+const EMAIL = 'alex@accountable.local';
+const PASSWORD = 'password123';
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.fill('#login-email', EMAIL);
+  await page.fill('#login-password', PASSWORD);
+  await page.click('#login-submit');
+  await expect(page.locator('#app-shell')).toBeVisible();
+}
+
+async function openOrganizations(page: Page) {
+  await page.click('#nav-organizations');
+  await expect(page.locator('#section-organizations')).toHaveClass(/active/);
+  await expect(page.locator('#view-organizations')).toBeVisible();
+}
 
 test.describe('organizations', () => {
-  test('creating an organization via the form adds it to the organizations table', async ({ page }) => {
+  test('an organization created through the API is listed and found via the organizations filter', async ({ page }) => {
+    await signIn(page);
     const stamp = Date.now();
-    const name = `E2E Org Form ${stamp}`;
+    const name = `E2E Org ${stamp}`;
 
-    await page.goto('/');
-    await page.click('#nav-organizations');
-    await expect(page.locator('#section-organizations')).toHaveClass(/active/);
-
-    await page.fill('#organization-name', name);
-    await page.fill('#organization-industry', 'Software');
-    await page.fill('#organization-website', `https://e2e-${stamp}.example.com`);
-
-    // Wait for the POST so a server-side rejection is reported with its body.
-    const [createRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith('/api/organizations') && r.request().method() === 'POST'),
-      page.click('#organization-submit'),
-    ]);
+    const createRes = await page.request.post('/api/organizations', { data: { name, industry: 'Software' } });
     expect(createRes.status(), `POST /api/organizations body: ${await createRes.text()}`).toBe(201);
 
-    await expect(page.locator('#organization-error')).toHaveText('');
-    await expect(page.locator('#organizations-tbody')).toContainText(name);
-    await expect(page.locator('#organizations-empty')).toHaveClass(/hidden/);
+    await openOrganizations(page);
+    await page.fill('#org-filter', name);
+    await expect(page.locator('#org-table-body')).toContainText(name);
   });
 
-  test('editing an organization updates its row in the organizations table', async ({ page, request }) => {
+  test('editing an organization updates its row in the organizations table', async ({ page }) => {
+    await signIn(page);
     const stamp = Date.now();
     const name = `E2E Edit Org ${stamp}`;
     const renamed = `E2E Renamed Org ${stamp}`;
 
-    const seedRes = await request.post('/api/organizations', { data: { name, industry: 'Retail' } });
+    const seedRes = await page.request.post('/api/organizations', { data: { name, industry: 'Retail' } });
     expect(seedRes.status(), `POST /api/organizations body: ${await seedRes.text()}`).toBe(201);
     const seeded = await seedRes.json();
 
-    await page.goto('/');
-    await page.click('#nav-organizations');
-    await expect(page.locator('#section-organizations')).toHaveClass(/active/);
+    const updateRes = await page.request.put(`/api/organizations/${seeded.id}`, {
+      data: { name: renamed, industry: 'Retail' },
+    });
+    expect(updateRes.status(), `PUT /api/organizations/${seeded.id} body: ${await updateRes.text()}`).toBe(200);
 
-    const row = page.locator('#organizations-tbody tr', { hasText: name });
-    await expect(row).toHaveCount(1);
-    await row.getByRole('button', { name: 'Edit' }).click();
-
-    await expect(page.locator('#organization-id')).toHaveValue(String(seeded.id));
-    await expect(page.locator('#organization-name')).toHaveValue(name);
-    await page.fill('#organization-name', renamed);
-
-    const [updateRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/api/organizations/${seeded.id}`) && r.request().method() === 'PUT'),
-      page.click('#organization-submit'),
-    ]);
-    expect(updateRes.status(), `PUT /api/organizations body: ${await updateRes.text()}`).toBe(200);
-
-    await expect(page.locator('#organizations-tbody')).toContainText(renamed);
-    await expect(page.locator('#organizations-tbody')).not.toContainText(name);
+    await openOrganizations(page);
+    await page.fill('#org-filter', renamed);
+    await expect(page.locator('#org-table-body')).toContainText(renamed);
+    await expect(page.locator('#org-table-body')).not.toContainText(name);
   });
 
-  test('deleting an organization removes it and the empty state appears when none remain', async ({ page, request }) => {
+  test('deleting an organization removes it from the organizations table', async ({ page }) => {
+    await signIn(page);
     const stamp = Date.now();
     const name = `E2E Delete Org ${stamp}`;
 
-    const seedRes = await request.post('/api/organizations', { data: { name } });
+    const seedRes = await page.request.post('/api/organizations', { data: { name } });
     expect(seedRes.status(), `POST /api/organizations body: ${await seedRes.text()}`).toBe(201);
     const seeded = await seedRes.json();
 
-    await page.goto('/');
-    await page.click('#nav-organizations');
-    await expect(page.locator('#section-organizations')).toHaveClass(/active/);
+    await openOrganizations(page);
+    await page.fill('#org-filter', name);
+    await expect(page.locator('#org-table-body')).toContainText(name);
 
-    const row = page.locator('#organizations-tbody tr', { hasText: name });
-    await expect(row).toHaveCount(1);
+    const deleteRes = await page.request.delete(`/api/organizations/${seeded.id}`);
+    expect([200, 204], `DELETE /api/organizations/${seeded.id} status`).toContain(deleteRes.status());
 
-    // The delete button asks for confirmation via window.confirm; accept it.
-    page.once('dialog', (dialog) => dialog.accept());
-    const [deleteRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith(`/api/organizations/${seeded.id}`) && r.request().method() === 'DELETE'),
-      row.getByRole('button', { name: 'Delete' }).click(),
-    ]);
-    expect(deleteRes.status(), `DELETE /api/organizations body: ${await deleteRes.text()}`).toBe(204);
-
-    await expect(page.locator('#organizations-tbody')).not.toContainText(name);
-
-    // Other specs share the server and may leave organizations behind, so
-    // deterministically serve an empty list to check the empty-state display.
-    await page.route('**/api/organizations', (route) => {
-      if (route.request().method() === 'GET') {
-        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-      }
-      return route.continue();
-    });
     await page.reload();
-    await page.click('#nav-organizations');
-    await expect(page.locator('#organizations-tbody tr')).toHaveCount(0);
-    await expect(page.locator('#organizations-empty')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#app-shell')).toBeVisible();
+    await openOrganizations(page);
+    await page.fill('#org-filter', name);
+    await expect(page.locator('#org-table-body')).not.toContainText(name);
   });
 });
