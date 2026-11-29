@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "QA lesson: Root cause: Implementation defect in frontend code (`accountable/web/app.js`) failing to meet UI specifications K6 and P6 for...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T17:24:39Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1 defect: accountable/web/index.html referenced static assets with relative paths (style.css, app.js) but th...",
       "source": "qa_rework",
       "hits": 1,
@@ -56,6 +49,13 @@
       "source": "qa_rework",
       "hits": 5,
       "updated_at": "2026-11-29T07:01:24Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 spec compliance: frontend app.js calls GET /api/pipeline, GET /api/dashboard, and GET /api/stages but no s...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-29T07:03:37Z"
     }
   ]
 }

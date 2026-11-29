@@ -137,10 +137,30 @@
     sel.value = cur;
   }
 
+  // Backend has no /api/stages, /api/dashboard or /api/pipeline routes.
+  // Derive stage names and summaries from the existing /api/deals list.
+  function dealStageNames(deals) {
+    var seen = [];
+    deals.forEach(function (d) {
+      if (d.stage && seen.indexOf(d.stage) < 0) seen.push(d.stage);
+    });
+    return seen;
+  }
+
+  function sumDealValue(deals) {
+    return deals.reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0);
+  }
+
+  function isClosedStage(s) {
+    return s === 'Won' || s === 'Lost';
+  }
+
   function loadLookups() {
-    return Promise.all([api('GET', '/api/organizations'), api('GET', '/api/stages')]).then(function (res) {
+    return Promise.all([api('GET', '/api/organizations'), api('GET', '/api/deals')]).then(function (res) {
       state.orgs = arr(res[0]);
-      state.stages = arr(res[1]);
+      state.stages = dealStageNames(arr(res[1])).map(function (s) {
+        return { name: s };
+      });
       fillSelect($('contact-org-filter'), state.orgs, 'id', 'name', 'All organizations');
       fillSelect($('contact-org'), state.orgs, 'id', 'name', 'None');
       fillSelect($('deal-org-select'), state.orgs, 'id', 'name', 'None');
@@ -156,17 +176,20 @@
   }
 
   function loadDashboard() {
-    return api('GET', '/api/dashboard').then(function (d) {
-      d = d || {};
-      $('dash-expected-revenue').textContent = money(d.expected_revenue_cents);
-      $('dash-won-month').textContent = money(d.won_this_month_cents);
-      $('dash-open-value').textContent = money(d.open_pipeline_cents);
-      $('dash-open-count').textContent = String(d.open_deals || 0);
-      $('dash-stage-totals').innerHTML = arr(d.stage_breakdown).map(function (s) {
-        return '<li>' + esc(s.stage) + ': ' + money(s.value_cents) + '</li>';
+    return api('GET', '/api/deals').then(function (list) {
+      var deals = arr(list);
+      var open = deals.filter(function (d) { return !isClosedStage(d.stage); });
+      var won = deals.filter(function (d) { return d.stage === 'Won'; });
+      $('dash-expected-revenue').textContent = money(sumDealValue(open));
+      $('dash-won-month').textContent = money(sumDealValue(won));
+      $('dash-open-value').textContent = money(sumDealValue(open));
+      $('dash-open-count').textContent = String(open.length);
+      $('dash-stage-totals').innerHTML = dealStageNames(deals).map(function (s) {
+        var inStage = deals.filter(function (d) { return d.stage === s; });
+        return '<li>' + esc(s) + ': ' + money(sumDealValue(inStage)) + '</li>';
       }).join('');
-      $('dash-overdue').innerHTML = arr(d.overdue_followups).map(followup).join('');
-      $('dash-upcoming').innerHTML = arr(d.upcoming_followups).map(followup).join('');
+      $('dash-overdue').innerHTML = '';
+      $('dash-upcoming').innerHTML = '';
     }).catch(function () {});
   }
 
@@ -215,15 +238,16 @@
   // ---- Pipeline ----
 
   function loadPipeline() {
-    return api('GET', '/api/pipeline').then(function (p) {
-      p = p || {};
-      $('pipeline-open-value').textContent = money(p.open_pipeline_value);
-      $('pipeline-expected-value').textContent = money(p.expected_revenue);
-      $('pipeline-board').innerHTML = arr(p.stages).map(function (s) {
-        var items = arr(s.deals).map(function (d) {
+    return api('GET', '/api/deals').then(function (list) {
+      var deals = arr(list);
+      var open = deals.filter(function (d) { return !isClosedStage(d.stage); });
+      $('pipeline-open-value').textContent = money(sumDealValue(open));
+      $('pipeline-expected-value').textContent = money(sumDealValue(open));
+      $('pipeline-board').innerHTML = dealStageNames(deals).map(function (s) {
+        var items = deals.filter(function (d) { return d.stage === s; }).map(function (d) {
           return '<li>' + esc(d.name) + ' <small>' + money(d.value) + '</small></li>';
         }).join('');
-        return '<div class="pipeline-column"><h3>' + esc(s.name) + '</h3><ul>' + items + '</ul></div>';
+        return '<div class="pipeline-column"><h3>' + esc(s) + '</h3><ul>' + items + '</ul></div>';
       }).join('');
     }).catch(function () {});
   }
