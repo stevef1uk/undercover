@@ -152,7 +152,7 @@
   }
 
   function sumDealValue(deals) {
-    return deals.reduce(function (a, d) { return a + (Number(d.value) || 0); }, 0);
+    return deals.reduce(function (a, d) { return a + (Number(d.value_cents) || 0); }, 0);
   }
 
   function isClosedStage(s) {
@@ -249,7 +249,7 @@
       $('pipeline-expected-value').textContent = money(sumDealValue(open));
       $('pipeline-board').innerHTML = dealStageNames(deals).map(function (s) {
         var items = deals.filter(function (d) { return d.stage === s; }).map(function (d) {
-          return '<li>' + esc(d.name) + ' <small>' + money(d.value) + '</small></li>';
+          return '<li>' + esc(d.name) + ' <small>' + money(d.value_cents) + '</small></li>';
         }).join('');
         return '<div class="pipeline-column"><h3>' + esc(s) + '</h3><ul>' + items + '</ul></div>';
       }).join('');
