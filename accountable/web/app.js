@@ -192,8 +192,18 @@
         var inStage = deals.filter(function (d) { return d.stage === s; });
         return '<li>' + esc(s) + ': ' + money(sumDealValue(inStage)) + '</li>';
       }).join('');
-      $('dash-overdue').innerHTML = '';
-      $('dash-upcoming').innerHTML = '';
+      return api('GET', '/api/activities').then(function (acts) {
+        // Open follow-ups: overdue is before today (UTC, YYYY-MM-DD); upcoming is today or later.
+        var today = new Date().toISOString().slice(0, 10);
+        var open = arr(acts).filter(function (a) { return !a.done && a.follow_up; });
+        var overdue = open.filter(function (a) { return a.follow_up < today; });
+        var upcoming = open.filter(function (a) { return a.follow_up >= today; });
+        var row = function (a) {
+          return '<li>' + esc(a.description) + ' (' + esc(a.follow_up) + ')</li>';
+        };
+        $('dash-overdue').innerHTML = overdue.map(row).join('');
+        $('dash-upcoming').innerHTML = upcoming.map(row).join('');
+      });
     }).catch(function () {});
   }
 

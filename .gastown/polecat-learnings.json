@@ -3,13 +3,6 @@
   "entries": [
     {
       "stack": "go",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: GET /api/search route is missing session authentication, violating U4\",\"findings\":[{\"summary\":\"GET /api/s...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-28T21:17:03Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: Root cause: Frontend HTML asset paths in accountable/web/index.html violate the static routing contract defined in architectur...",
       "source": "qa_rework",
       "hits": 1,
@@ -56,6 +49,13 @@
       "source": "qa_rework",
       "hits": 7,
       "updated_at": "2026-11-29T07:11:06Z"
+    },
+    {
+      "stack": "go",
+      "rule": "Test review lesson: Repair implementation beads: crm-48q, crm-vnm",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-29T09:21:55Z"
     }
   ]
 }

@@ -93,8 +93,11 @@ test.describe('dashboard', () => {
     await page.click('#nav-dashboard');
     await expect(page.locator('#view-dashboard')).toBeVisible();
 
-    await expect.poll(() => readCount(page, '#dash-open-count')).toBe(beforeCount + 1);
-    await expect.poll(() => readCents(page, '#dash-open-value')).toBe(beforeValue + dealAmount);
+    // Other specs run in parallel against the same SQLite DB, so the open count
+    // and value can rise by more than this test's own deal. Assert the delta is
+    // at least our deal's contribution, relative to the values read before create.
+    await expect.poll(() => readCount(page, '#dash-open-count')).toBeGreaterThanOrEqual(beforeCount + 1);
+    await expect.poll(() => readCents(page, '#dash-open-value')).toBeGreaterThanOrEqual(beforeValue + dealAmount);
 
     expect(errors, `console/page errors: ${errors.join('; ')}`).toEqual([]);
   });

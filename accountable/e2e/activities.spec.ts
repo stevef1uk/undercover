@@ -74,9 +74,14 @@ test.describe('activities', () => {
     expect(createRes.status(), `POST /api/activities body: ${await createRes.text()}`).toBe(201);
     const created = await createRes.json();
 
-    // Follow-up is visible in the Dashboard upcoming list.
+    // A follow-up dated today is in the Dashboard follow-up lists (overdue or
+    // upcoming, depending on the time of day). Accept either list.
     await page.goto('/');
-    await expect(page.locator('#dash-upcoming')).toContainText(description);
+    await expect.poll(async () => {
+      const upcoming = (await page.locator('#dash-upcoming').textContent()) ?? '';
+      const overdue = (await page.locator('#dash-overdue').textContent()) ?? '';
+      return upcoming + overdue;
+    }).toContain(description);
 
     // Mark it done via the API (architecture: PUT returns 200).
     const updateRes = await page.request.put(`/api/activities/${created.id}`, {
