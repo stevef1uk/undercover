@@ -11,6 +11,10 @@
     return d.innerHTML;
   }
   function arr(v) { return Array.isArray(v) ? v : []; }
+  function initialsOf(s) {
+    var parts = String(s || '').trim().split(/[\s@._-]+/).filter(Boolean);
+    return parts.slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join('');
+  }
   function qs(p) {
     var parts = [];
     Object.keys(p).forEach(function (k) {
@@ -30,6 +34,9 @@
         var data = null;
         try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
         if (!r.ok) {
+          if (r.status === 401 && url !== '/api/auth/me' && url !== '/api/auth/login') {
+            expireSession();
+          }
           var err = new Error((data && data.error) || ('HTTP ' + r.status));
           err.status = r.status;
           throw err;
@@ -42,6 +49,12 @@
   function showApp(loggedIn) {
     $('login-view').classList.toggle('hidden', loggedIn);
     $('app-shell').classList.toggle('hidden', !loggedIn);
+  }
+
+  // Global 401 handler: any expired session returns the user to sign-in.
+  function expireSession() {
+    $('user-menu').classList.add('hidden');
+    showApp(false);
   }
 
   function showView(name) {
@@ -67,7 +80,9 @@
 
   function enterApp(user) {
     user = user || {};
-    $('user-menu-name').textContent = user.name || user.email || '';
+    $('user-menu-avatar').textContent = user.initials || initialsOf(user.name || user.email);
+    $('user-menu-name').textContent = user.name || '';
+    $('user-menu-email').textContent = user.email || '';
     showApp(true);
     return loadLookups().then(function () { showView(state.view); });
   }
@@ -94,10 +109,21 @@
     });
   }
 
-  function toggleTheme() {
-    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  // Theme choice is persisted in localStorage under 'theme'.
+  function applyTheme(next) {
     document.documentElement.setAttribute('data-theme', next);
     $('theme-toggle').textContent = next === 'dark' ? 'Light' : 'Dark';
+    try { localStorage.setItem('theme', next); } catch (e) { /* storage unavailable */ }
+  }
+
+  function toggleTheme() {
+    applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  }
+
+  function restoreTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch (e) { saved = null; }
+    applyTheme(saved === 'dark' ? 'dark' : 'light');
   }
 
   // ---- Lookups ----
@@ -299,6 +325,7 @@
   }
 
   function init() {
+    restoreTheme();
     bindEvents();
     api('GET', '/api/auth/me').then(enterApp).catch(function () { showApp(false); });
   }
