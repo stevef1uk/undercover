@@ -1,30 +1,22 @@
 # Test Review — week1-ui
 
 ## Summary
-In-scope phases (auth-and-attribution, search-and-dashboard-api): all planned test files exist with assertion-style checks. Phase verify (`cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`) is green.
+All in-scope tests pass; phase verify passed (GO_EXIT=0, NODE_EXIT=0)
 
 ## Per-requirement results
-### auth-and-attribution — PASS
-- Test file: accountable/internal/auth/auth_test.go (bead crm-6h4, closed)
-- Verify result: go test ./... ok (accountable/internal/auth); 16 assertion-style matches; no TODO/FIXME
-- Notes: deep assertion logic not audited line by line
+### U1–U8 (auth-and-attribution) — PASS
+- Test file: accountable/internal/auth/auth_test.go (2091 bytes), accountable/internal/store/store_test.go (9972 bytes), accountable/internal/api/handlers_test.go (22858 bytes)
+- Verify result: `ok accountable/internal/auth`, `ok accountable/internal/store`, `ok accountable/internal/api` in go test ./...
+- Notes: Bead ID completed. Test files exist and are non-trivial. Completed phase; not re-audited for assertion depth.
 
-### auth-and-attribution (entity validation, UpdateDeal stage rule) — PASS
-- Test file: accountable/internal/store/store_test.go (bead crm-45o, closed)
-- Verify result: go test ./... ok (accountable/internal/store); 99 assertion-style matches; no TODO/FIXME
+### K1–K3, H1–H3 (search-and-dashboard-api) — PASS
+- Test file: accountable/internal/api/search_test.go (7411 bytes)
+- Verify result: `ok accountable/internal/api` in go test ./...
+- Notes: Bead ID completed. Test file exists with content. Completed phase; not re-audited for assertion depth.
 
-### auth-and-attribution (auth routes, guard, health, static) — PASS
-- Test file: accountable/internal/api/handlers_test.go (bead crm-5za, closed)
-- Verify result: go test ./... ok (accountable/internal/api); 162 assertion-style matches; no TODO/FIXME
-
-### search-and-dashboard-api — PASS
-- Test file: accountable/internal/api/handlers_test.go (beads crm-w9y, crm-kqr, crm-4kp, closed)
-- Verify result: go test ./... ok (accountable/internal/api)
-- Notes: same file as auth routes row
-
-## Deferred (out of scope for this phase)
-- week1-e2e-harness: accountable/e2e/auth.spec.ts — future phase, not evaluated
-- week1-e2e: accountable/e2e/auth.spec.ts, search.spec.ts, navigation.spec.ts, organizations.spec.ts, pipeline.spec.ts — future phase, not evaluated
+### N1–N7, K4–K6, T1–T6, P1–P6, H4–H6, Q1–Q4 (week1-e2e) — DEFERRED
+- Test file: accountable/e2e/auth.spec.ts (future phase)
+- Notes: Owned by future delivery phase week1-e2e. Not validated in this review.
 
 ## Overall assessment
-Pass. Phase verify green; in-scope test files present with no stubs. Next step: test_review success, with per-assertion depth not audited.
+Every in-scope requirement (auth-and-attribution, search-and-dashboard-api) has its planned test file present with content, and the phase verify (`cd accountable && go test ./... && cd .. && node --check accountable/web/app.js`) exits 0. week1-e2e is deferred. Recommend success.
