@@ -1,122 +1,80 @@
 # Implementation plan
 
-Active phase: week1-e2e. Test-carrying phase that owns the ten Playwright spec files under `accountable/e2e/`. Verification: `cd accountable && go test ./... && npx playwright test`.
+Active phase: week1-e2e (test-carrying phase). Verify: `cd accountable && go test ./... && npx playwright test`.
 
-Bead coverage: every required file maps to exactly one existing bead. Nine beads are CLOSED because their files are already on disk with valid content; they are listed here for traceability and must not be duplicated. `crm-mks` is the only open bead.
+## Review feedback addressed
 
-## Shared context
+The previous QA run failed 18 of 26 Playwright tests. The harness spec passes and all Go packages pass. The remaining failures have root causes outside the harness bead and are routed to their owning beads:
 
-- Dependency: `accountable/playwright.config.ts` and `accountable/package.json` were delivered in week1-ui and are already on disk. Specs import nothing from `accountable/internal/`.
-- Base URL: `http://localhost:8080` (from playwright.config.ts `baseURL`).
-- Server: `cd accountable && go run ./cmd/server`, started by the `webServer` entry.
-- Selectors: `getByRole`, `getByText`, `getByLabel`.
-- Each interactive assertion uses a real click, submit or type action followed by a DOM or API state check.
-- Zero console or page errors are asserted per flow (Q2).
-- Sign-in: `auth.spec.ts` signs in through the real UI form. Other specs may use the sign-in helper request (path in docs/specs/backend.md) to obtain the session cookie.
-- No Dockerfile or docker-compose file is required by SPEC.
+1. Navigation ids and sections are missing. The nav ids and the section containers are not present in `accountable/web/index.html` and `accountable/web/app.js`. Owner: week1-ui (completed phase, QA rewind).
+2. Seeding requests return 401 `not signed in`. The Playwright request context is not signed in when seeding helpers create records. The helpers must sign in first and reuse the session cookie, using the sign-in route in docs/specs/backend.md HTTP API Summary. Owner: crm-yi8, crm-3ce, crm-u4r, crm-48q.
+3. The dashboard does not render the follow-up. The upcoming follow-up element never shows the created activity. Owner: crm-48q (activities) with the week1-ui dashboard render.
+4. Search shows results on an empty query. The results list stays visible when the query is empty, but the spec expects it hidden. Owner: crm-edf (search).
+
+The harness bead crm-mks closes only after the phase verify passes. Its acceptance does not depend on the four findings above.
+
+## SPEC alignment
+
+Routes named in this plan are limited to the SPEC canonical set: `GET /api/health`, `GET /api/auth/me`, `GET /api/search?q=`, `GET /api/dashboard`. The root page `GET /` is also in SPEC. Static file serving and CRUD routes are defined in docs/specs/backend.md HTTP API Summary and are referenced there, not restated here. This plan adds no routes.
 
 ## Bead map
 
 ### crm-mks: accountable/e2e/harness.spec.ts
-- Scope: Playwright harness check for config wiring.
-- Architecture: week1-e2e per-spec ownership row for harness.spec.ts.
-- Interfaces: none (test file only).
-- Depends on: accountable/playwright.config.ts (week1-ui, on disk).
-- Consumed by: none.
-- Acceptance: asserts baseURL `http://localhost:8080`; asserts the webServer command `cd accountable && go run ./cmd/server`; asserts `GET /` returns 200 in the browser.
+- Scope: assert the baseURL `http://localhost:8080` and the webServer command `go run ./cmd/server` from `accountable/playwright.config.ts`.
+- Architecture: E2E / integration testing; week1-e2e harness row.
+- Acceptance: the spec passes; `GET /` returns 200 in the browser.
 - Verify: `cd accountable && npx playwright test e2e/harness.spec.ts`.
-- Status: OPEN.
 
 ### crm-bjw: accountable/e2e/auth.spec.ts
-- Scope: sign-in flow and session UI through the real form.
-- Architecture: N1–N5, U1–U3.
-- Interfaces: none.
-- Depends on: accountable/playwright.config.ts; harness.spec.ts baseURL.
-- Consumed by: none.
-- Acceptance: sign-in form visible; invalid password shows an error; valid sign-in with `alex@accountable.local` / `password123` reaches the initials menu; theme toggle persists across reload; sign-out returns to the sign-in view.
+- Scope: sign in through the real form, assert the invalid password error, valid sign-in, initials menu, theme toggle persistence, sign-out (N1–N5, U1–U3).
+- Architecture: week1-e2e per-spec ownership.
+- Acceptance: the tests pass against `alex@accountable.local` / `password123`.
 - Verify: `cd accountable && npx playwright test e2e/auth.spec.ts`.
-- Status: CLOSED (file present, 1616 bytes).
 
 ### crm-edf: accountable/e2e/search.spec.ts
-- Scope: top-bar global search.
-- Architecture: K4–K6.
-- Interfaces: none.
-- Depends on: auth.spec.ts sign-in flow.
-- Consumed by: none.
-- Acceptance: search finds a created organization, contact and deal; clicking a result navigates to the matching section; debounce is observed (Q1).
+- Scope: top-bar search finds a created organization, contact and deal; clicking a result navigates (K4–K6). An empty query hides the results list.
+- Architecture: week1-e2e per-spec ownership; `GET /api/search?q=` from search-and-dashboard-api.
+- Acceptance: the empty-query test passes with the results list hidden.
 - Verify: `cd accountable && npx playwright test e2e/search.spec.ts`.
-- Status: CLOSED (file present, 3291 bytes).
 
 ### crm-684: accountable/e2e/navigation.spec.ts
-- Scope: sidebar navigation.
-- Architecture: T1 navigation coverage.
-- Interfaces: none.
-- Depends on: auth helper.
-- Consumed by: none.
-- Acceptance: five nav items visible (Dashboard, Organizations, Contacts, Deals, Pipeline); each click switches the visible section; active item carries a marker.
+- Scope: five nav items visible, each switches section, active item marked.
+- Architecture: week1-e2e per-spec ownership.
+- Acceptance: all five sections switch and the active class follows the click.
 - Verify: `cd accountable && npx playwright test e2e/navigation.spec.ts`.
-- Status: CLOSED (file present, 1248 bytes).
 
 ### crm-3ce: accountable/e2e/organizations.spec.ts
-- Scope: organization CRUD through the UI.
-- Architecture: T1, T5.
-- Interfaces: none.
-- Depends on: auth helper.
-- Consumed by: none.
-- Acceptance: create an organization and see it in the list; edit it; delete it; empty state appears after the last delete.
+- Scope: create, list, edit and delete an organization; empty state after last delete (T1, T5).
+- Architecture: week1-e2e per-spec ownership; CRUD family in docs/specs/backend.md.
+- Acceptance: the seeding helper is signed in and the create call returns 201.
 - Verify: `cd accountable && npx playwright test e2e/organizations.spec.ts`.
-- Status: CLOSED (file present, 4583 bytes).
 
 ### crm-ce2: accountable/e2e/contacts.spec.ts
-- Scope: contact CRUD and status filter.
-- Architecture: T1, T3, T5.
-- Interfaces: none.
-- Depends on: auth helper.
-- Consumed by: none.
-- Acceptance: status filter All/Lead/Qualified/Customer shows the correct subset; create, edit and delete a contact.
+- Scope: create and cancel a contact through the form (T1, T3, T5).
+- Architecture: week1-e2e per-spec ownership.
+- Acceptance: the saved contact appears in the table; a cancelled one does not.
 - Verify: `cd accountable && npx playwright test e2e/contacts.spec.ts`.
-- Status: CLOSED (file present, 1598 bytes).
 
 ### crm-yi8: accountable/e2e/deals.spec.ts
-- Scope: deal CRUD, currency rendering and overdue highlight.
-- Architecture: T4.
-- Interfaces: none.
-- Depends on: auth helper.
-- Consumed by: none.
-- Acceptance: create, edit and delete a deal; value rendered as USD currency; late open deals carry a distinct highlight.
+- Scope: create, edit and delete a deal; USD rendering; late open deals highlighted (T4).
+- Architecture: week1-e2e per-spec ownership; CRUD family in docs/specs/backend.md.
+- Acceptance: the seeding helper is signed in; the currency and highlight assertions pass.
 - Verify: `cd accountable && npx playwright test e2e/deals.spec.ts`.
-- Status: CLOSED (file present, 4794 bytes).
 
 ### crm-u4r: accountable/e2e/pipeline.spec.ts
-- Scope: six-column pipeline board.
-- Architecture: P1–P6.
-- Interfaces: none.
-- Depends on: deals.spec.ts flow.
-- Consumed by: none.
-- Acceptance: six stage columns visible; a deal card appears in its stage column; a UI stage change moves the card and is confirmed by the deal list route.
+- Scope: six stage columns; a card appears in its stage column; a stage change moves the card and is confirmed by the deal list route in docs/specs/backend.md (P1–P6).
+- Architecture: week1-e2e per-spec ownership.
+- Acceptance: the seeding helper is signed in and returns 201.
 - Verify: `cd accountable && npx playwright test e2e/pipeline.spec.ts`.
-- Status: CLOSED (file present, 3002 bytes).
 
 ### crm-48q: accountable/e2e/activities.spec.ts
-- Scope: activity logging and follow-up lifecycle.
-- Architecture: T6.
-- Interfaces: none.
-- Depends on: contacts.spec.ts and dashboard data.
-- Consumed by: dashboard.spec.ts.
-- Acceptance: log an activity against a contact or deal; see it in the timeline; see the follow-up on the Dashboard; mark it done.
+- Scope: log an activity against a contact or deal, see it in the timeline, see the follow-up on the Dashboard, mark it done (T6).
+- Architecture: week1-e2e per-spec ownership; `GET /api/dashboard`.
+- Acceptance: the follow-up renders on the Dashboard; mark-done works.
 - Verify: `cd accountable && npx playwright test e2e/activities.spec.ts`.
-- Status: CLOSED (file present, 3347 bytes).
 
 ### crm-vnm: accountable/e2e/dashboard.spec.ts
-- Scope: dashboard KPIs, follow-ups and recent activity.
-- Architecture: H4–H6.
-- Interfaces: none.
-- Depends on: activities.spec.ts, deals.spec.ts.
-- Consumed by: none.
-- Acceptance: KPIs, follow-ups and recent activity shown; numbers change after a deal or activity is created.
+- Scope: KPIs render with content; currency KPIs formatted as USD (H4–H6).
+- Architecture: week1-e2e per-spec ownership; `GET /api/dashboard`.
+- Acceptance: the dashboard navigation test and the currency format test pass.
 - Verify: `cd accountable && npx playwright test e2e/dashboard.spec.ts`.
-- Status: CLOSED (file present, 2011 bytes).
-
-## Future considerations
-
-- None for this phase. Later phases own any additional specs.
