@@ -46,17 +46,17 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: ...(truncated)",
-      "source": "qa_rework",
-      "hits": 7,
-      "updated_at": "2026-11-28T21:04:28Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: {\"summary\":\"Stage 1: GET /api/search route is missing session authentication, violating U4\",\"findings\":[{\"summary\":\"GET /api/s...",
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-28T21:17:03Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: ...(truncated)",
+      "source": "qa_rework",
+      "hits": 8,
+      "updated_at": "2026-11-29T06:28:55Z"
     }
   ]
 }
