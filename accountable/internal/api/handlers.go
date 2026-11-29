@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"accountable/internal/auth"
 	"accountable/internal/store"
@@ -30,6 +31,7 @@ func RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /static/{file}", serveStatic)
 
 	mux.HandleFunc("GET /api/search", requireAuth(searchHandler))
+	mux.HandleFunc("GET /api/dashboard", requireAuth(dashboardHandler))
 
 	mux.HandleFunc("GET /api/organizations", requireAuth(listOrganizations))
 	mux.HandleFunc("POST /api/organizations", requireAuth(createOrganization))
@@ -269,6 +271,110 @@ func deleteActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// dashboardHandler returns enriched KPIs, stage totals and follow-ups (backend H1).
+func dashboardHandler(w http.ResponseWriter, r *http.Request) {
+	if store.DB == nil {
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	ctx := r.Context()
+	now := time.Now().UTC()
+	today := now.Format("2006-01-02")
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	monthEnd := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	weekAhead := now.AddDate(0, 0, 7).Format("2006-01-02")
+
+	var openCents, expectedCents, wonCents int64
+	var openCount int
+	if err := store.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(value_cents),0), COALESCE(SUM(value_cents*probability/100),0), COUNT(*)
+		   FROM deals WHERE stage NOT IN ('Closed Won','Closed Lost')`,
+	).Scan(&openCents, &expectedCents, &openCount); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if err := store.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(value_cents),0) FROM deals
+		   WHERE stage = 'Closed Won' AND close_date >= ? AND close_date < ?`,
+		monthStart, monthEnd,
+	).Scan(&wonCents); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+
+	type stageRow struct {
+		Stage      string `json:"stage"`
+		Count      int    `json:"count"`
+		ValueCents int64  `json:"value_cents"`
+	}
+	type followUp struct {
+		ID          int64  `json:"id"`
+		Type        string `json:"type"`
+		Description string `json:"description"`
+		FollowUp    string `json:"follow_up"`
+		ContactID   *int64 `json:"contact_id"`
+		DealID      *int64 `json:"deal_id"`
+	}
+	stages := []stageRow{}
+	rows, err := store.DB.QueryContext(ctx,
+		`SELECT stage, COUNT(*), COALESCE(SUM(value_cents),0) FROM deals GROUP BY stage ORDER BY stage`)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	for rows.Next() {
+		var s stageRow
+		if err := rows.Scan(&s.Stage, &s.Count, &s.ValueCents); err != nil {
+			rows.Close()
+			writeStoreError(w, err)
+			return
+		}
+		stages = append(stages, s)
+	}
+	rows.Close()
+
+	queryFollowUps := func(q string, args ...any) ([]followUp, error) {
+		fr, err := store.DB.QueryContext(ctx, q, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer fr.Close()
+		list := []followUp{}
+		for fr.Next() {
+			var f followUp
+			if err := fr.Scan(&f.ID, &f.Type, &f.Description, &f.FollowUp, &f.ContactID, &f.DealID); err != nil {
+				return nil, err
+			}
+			list = append(list, f)
+		}
+		return list, fr.Err()
+	}
+	overdue, err := queryFollowUps(
+		`SELECT id, type, description, follow_up, contact_id, deal_id FROM activities
+		   WHERE done = 0 AND follow_up <> '' AND follow_up < ? ORDER BY follow_up`, today)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	upcoming, err := queryFollowUps(
+		`SELECT id, type, description, follow_up, contact_id, deal_id FROM activities
+		   WHERE done = 0 AND follow_up >= ? AND follow_up <= ? ORDER BY follow_up`, today, weekAhead)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"open_pipeline_cents":    openCents,
+		"expected_revenue_cents": expectedCents,
+		"won_this_month_cents":   wonCents,
+		"open_deal_count":        openCount,
+		"stage_breakdown":        stages,
+		"overdue_follow_ups":     overdue,
+		"upcoming_follow_ups":    upcoming,
+	})
 }
 
 // healthHandler reports liveness. It is public and needs no session.

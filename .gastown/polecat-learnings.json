@@ -10,20 +10,6 @@
     },
     {
       "stack": "go",
-      "rule": "QA lesson: Root cause: Multiple frontend data access issues (API route mismatch, field name mismatch, currency conversion) indicate backe...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-29T06:58:40Z"
-    },
-    {
-      "stack": "go",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 spec compliance: frontend app.js calls GET /api/pipeline, GET /api/dashboard, and GET /api/stages but no s...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-29T07:03:37Z"
-    },
-    {
-      "stack": "go",
       "rule": "QA lesson: Root cause: The frontend search debounce timing in `crm-3e1` (accountable/web/app.js) does not strictly adhere to the 300ms re...",
       "source": "qa_rework",
       "hits": 1,
@@ -56,6 +42,21 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-11-29T09:45:12Z"
+    },
+    {
+      "stack": "typescript",
+      "rule": "Avoid in pipeline.spec.ts: internal/api/handlers.go:33:51: undefined: dashboardHandler",
+      "source": "verify_fix",
+      "bead_path": "accountable/e2e/pipeline.spec.ts",
+      "hits": 1,
+      "updated_at": "2026-11-29T09:47:31Z"
+    },
+    {
+      "stack": "go",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 spec compliance failure: GET /api/dashboard returns 404 but backend.md H1 requires it to return enriched d...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-11-29T09:47:50Z"
     }
   ]
 }
