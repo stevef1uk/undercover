@@ -59,7 +59,8 @@
       deals: loadDeals,
       pipeline: loadPipeline
     };
-    if (loaders[name]) loaders[name]();
+    if (loaders[name]) return loaders[name]();
+    return Promise.resolve();
   }
 
   // ---- Auth ----
@@ -203,20 +204,71 @@
 
   // ---- Search ----
 
+  var searchTimer = null;
+  var searchItems = [];
+
+  // /api/search returns {organizations:[], contacts:[], deals:[]}
+  function searchGroups(res) {
+    res = res || {};
+    return [
+      { view: 'organizations', label: 'Organization', items: arr(res.organizations) },
+      { view: 'contacts', label: 'Contact', items: arr(res.contacts) },
+      { view: 'deals', label: 'Deal', items: arr(res.deals) }
+    ];
+  }
+
+  function closeSearch() {
+    var list = $('search-results');
+    list.classList.add('hidden');
+    list.innerHTML = '';
+    searchItems = [];
+  }
+
   function runSearch() {
     var q = $('global-search').value.trim();
-    var list = $('search-results');
     if (!q) {
-      list.classList.add('hidden');
-      list.innerHTML = '';
+      closeSearch();
       return;
     }
     api('GET', '/api/search' + qs({ q: q })).then(function (res) {
-      list.innerHTML = arr(res).map(function (r) {
-        return '<li>' + esc(r.type) + ': ' + esc(r.name) + '</li>';
-      }).join('');
+      var list = $('search-results');
+      var html = '';
+      searchItems = [];
+      searchGroups(res).forEach(function (g) {
+        g.items.forEach(function (r) {
+          var idx = searchItems.length;
+          searchItems.push({ view: g.view, id: String(r.id) });
+          html += '<li class="search-result" data-idx="' + idx + '">' +
+            esc(g.label) + ': ' + esc(r.name) + '</li>';
+        });
+      });
+      list.innerHTML = html;
       list.classList.remove('hidden');
     }).catch(function () {});
+  }
+
+  // Debounce keystrokes to at most one request per 250ms burst.
+  function scheduleSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 250);
+  }
+
+  function highlightRow(view, id) {
+    document.querySelectorAll('#view-' + view + ' [data-id]').forEach(function (el) {
+      var row = el.closest('tr');
+      if (!row) return;
+      var match = el.getAttribute('data-id') === id;
+      row.style.outline = match ? '2px solid #2563eb' : '';
+      if (match) row.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  function openSearchResult(idx) {
+    var item = searchItems[idx];
+    if (!item) return;
+    closeSearch();
+    $('global-search').value = '';
+    showView(item.view).then(function () { highlightRow(item.view, item.id); });
   }
 
   // ---- Wiring ----
@@ -228,7 +280,14 @@
       $('user-menu').classList.toggle('hidden');
     });
     $('theme-toggle').addEventListener('click', toggleTheme);
-    $('global-search').addEventListener('input', runSearch);
+    $('global-search').addEventListener('input', scheduleSearch);
+    $('global-search').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closeSearch();
+    });
+    $('search-results').addEventListener('click', function (ev) {
+      var li = ev.target.closest ? ev.target.closest('.search-result') : null;
+      if (li) openSearchResult(Number(li.getAttribute('data-idx')));
+    });
     document.querySelectorAll('.nav-link').forEach(function (l) {
       l.addEventListener('click', function () { showView(l.getAttribute('data-view')); });
     });
